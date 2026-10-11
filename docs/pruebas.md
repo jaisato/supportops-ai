@@ -36,6 +36,7 @@ El fichero `.env` local no se publica. `scripts/local.py` configura las URLs de 
 | Administración | Migraciones repetidas, seed repetido, usuarios y bloqueo del seed en producción |
 | Navegador | Login, crear/investigar/aprobar, rechazo, búsqueda de fuentes y pantalla móvil |
 | Operación | Topología de producción independiente, HTTPS con CA local, dump y restauración que revierte un cambio conocido |
+| Configuración SSH | Prioridad de argumentos/entorno/fichero, lectura sin ejecutar expresiones y validación `--check` sin invocar SSH ni SCP |
 
 La fixture de integración crea una base `supportops_test_<aleatorio>`, aplica migraciones y checkpoints y usa el rol de runtime. Al terminar elimina **solo esa base**, nunca la base `supportops` con tus datos. Redis usa la base 15 para los tests. No ejecutes esta suite con URLs de producción.
 

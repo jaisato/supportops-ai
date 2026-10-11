@@ -1,8 +1,8 @@
-# Producción en Hetzner: Ubuntu 24.04 y https://jasato.com
+# Producción en Hetzner: Ubuntu 24.04 y https://supportops-ai.jasato.com
 
 ## Qué queda preparado y qué exige el servidor
 
-El repositorio contiene Compose de producción, proxy HTTPS, imágenes seleccionadas por commit, migración, copia previa, despliegue por SSH y restauración. El entorno necesita una dirección o alias SSH autorizado, acceso a las imágenes privadas y control del DNS de `jasato.com`.
+El repositorio contiene Compose de producción, proxy HTTPS, imágenes seleccionadas por commit, migración, copia previa, despliegue por SSH y restauración. El entorno necesita una dirección o alias SSH autorizado, acceso a las imágenes privadas y control del DNS de `supportops-ai.jasato.com`.
 
 Antes del primer despliegue, conecta al VPS y comprueba sistema, disco, RAM, servicios y puertos:
 
@@ -14,7 +14,7 @@ sudo ss -lntp
 docker ps --format 'table {{.Names}}\t{{.Ports}}\t{{.Status}}'
 ```
 
-Si otra web ya atiende 80/443 o `jasato.com`, hay que integrar las rutas en su proxy o acordar una migración. No detengas esos servicios ni cambies el DNS a ciegas. Para una instalación nueva, una máquina de 4 vCPU y 8 GiB es un punto de partida conservador para este conjunto de procesos y modelos CPU opcionales, no un dimensionamiento validado por carga.
+Si otra web ya atiende 80/443 o `supportops-ai.jasato.com`, hay que integrar las rutas en su proxy o acordar una migración. No detengas esos servicios ni cambies el DNS a ciegas. Para una instalación nueva, una máquina de 4 vCPU y 8 GiB es un punto de partida conservador para este conjunto de procesos y modelos CPU opcionales, no un dimensionamiento validado por carga.
 
 Instala Docker Engine desde el repositorio oficial de Ubuntu como se explica en [desarrollo](desarrollo.md), además de `curl`, `python3` y `util-linux` para `flock`. Usa un usuario de despliegue con acceso a Docker y un directorio dedicado `/opt/supportops-ai`. No se monta el socket Docker en ningún contenedor de la aplicación.
 
@@ -22,7 +22,7 @@ Instala Docker Engine desde el repositorio oficial de Ubuntu como se explica en 
 
 Configura el firewall de Hetzner para permitir SSH desde tus orígenes administrativos y HTTP/HTTPS públicos. PostgreSQL, Redis, API y Next.js no publican puertos en este Compose. Caddy publica 80/TCP, 443/TCP y 443/UDP. Revisa también IPv6 y cualquier firewall del host; Docker configura sus propias reglas de red.
 
-El registro A de `jasato.com` debe apuntar al VPS; publica AAAA solo si IPv6 está configurado. Si usas proxy de Cloudflare, comprueba la validación del certificado del origen y usa Full (strict) una vez exista un certificado válido. Evita Flexible, que puede crear bucles de redirección. Para el primer certificado ACME, el dominio y el desafío HTTP/TLS deben poder llegar a Caddy. No cambies un DNS existente sin comprobar dónde aloja la web actual.
+El registro A de `supportops-ai.jasato.com` debe apuntar al VPS; publica AAAA solo si IPv6 está configurado. Si usas proxy de Cloudflare, comprueba la validación del certificado del origen y usa Full (strict) una vez exista un certificado válido. Evita Flexible, que puede crear bucles de redirección. Para el primer certificado ACME, el dominio y el desafío HTTP/TLS deben poder llegar a Caddy. No cambies un DNS existente sin comprobar dónde aloja la web actual.
 
 Caddy obtiene y renueva los certificados automáticamente, conservando su estado en `caddy_data`. Su listener de salud interno 8080 no se publica en el host. [HTTPS automático de Caddy](https://caddyserver.com/docs/automatic-https). Un 526 de Cloudflare indica un problema al validar el certificado de origen; consulta su [guía oficial](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-526/).
 
@@ -30,7 +30,7 @@ Caddy obtiene y renueva los certificados automáticamente, conservando su estado
 
 Copia `.env.production.example` como `.env.production` **en el VPS**, con permisos `0600`. Edita:
 
-- `DOMAIN=jasato.com` y `SUPPORTOPS_PUBLIC_ORIGIN=https://jasato.com`.
+- `DOMAIN=supportops-ai.jasato.com` y `SUPPORTOPS_PUBLIC_ORIGIN=https://supportops-ai.jasato.com`.
 - `ACME_EMAIL`: una dirección válida que controles.
 - Tres secretos distintos para propietario PostgreSQL, usuario runtime y Redis. Genera cada uno con `python3 -c 'import secrets; print(secrets.token_hex(32))'`.
 - Proveedor, clave, modelo y tarifas cuando actives Gemini. `demo` sigue siendo un modo válido para una demostración pública identificada.
@@ -39,6 +39,31 @@ Copia `.env.production.example` como `.env.production` **en el VPS**, con permis
 No pegues claves en el chat ni las guardes en GitHub Variables. `.env.production` no se copia desde tu equipo en el script de despliegue. El contenedor de migración recibe las credenciales del propietario; API/worker reciben solo la conexión de runtime y su configuración específica.
 
 Autentica el daemon del usuario de despliegue en GHCR con un token que pueda leer los paquetes privados. Usa `docker login ghcr.io --username jaisato --password-stdin` y suministra el token por un gestor de secretos o entrada protegida. No escribas el token en el argumento del comando.
+
+## Dejar SSH preparado sin conectar
+
+El subdominio elegido es **supportops-ai.jasato.com**. La entrega no ejecuta conexiones al VPS. El cliente de despliegue toma `SUPPORTOPS_SSH_TARGET` de una variable de entorno o de `.env.deploy`.
+
+```bash
+cp .env.deploy.example .env.deploy   # Solo si todavía no existe
+chmod 600 .env.deploy
+```
+
+Completa ese fichero cuando quieras desplegar: destino SSH, directorio remoto, SHA de imágenes publicado y variante ML. Usa valores simples sin comillas; el script lee el fichero como datos y nunca ejecuta su contenido. Los argumentos explícitos tienen prioridad sobre el entorno, y el entorno sobre el fichero.
+
+También puedes definirlo directamente en tu shell:
+
+```bash
+export SUPPORTOPS_SSH_TARGET='deploy@IP_DEL_VPS'
+export SUPPORTOPS_DEPLOY_PATH='/opt/supportops-ai'
+export SUPPORTOPS_IMAGE_SHA='SHA_COMPLETO_PUBLICADO'
+export SUPPORTOPS_INSTALL_ML=false
+bash scripts/remote-deploy.sh --check  # Valida sin conectar ni copiar nada
+# Cuando decidas ejecutar el despliegue:
+bash scripts/remote-deploy.sh
+```
+
+En un servidor nuevo, crea primero el directorio para el usuario de despliegue con `sudo install -d -o "$USER" -g "$(id -gn)" /opt/supportops-ai`. La clave SSH, la confianza en el host y `.env.production` se provisionan en el destino cuando lo prepares.
 
 ## Publicar y desplegar
 
@@ -89,7 +114,7 @@ La CLI exige al menos 16 caracteres y no cambia la contraseña de usuarios exist
 
 ## Despliegue desde GitHub Actions
 
-Crea el environment **production** y configura:
+Crea o selecciona el environment **production** y configura:
 
 | Tipo | Nombre | Contenido |
 | --- | --- | --- |
@@ -120,7 +145,7 @@ Para retroceder código, vuelve a seleccionar un SHA anterior compatible con el 
 ```bash
 docker compose --env-file .env.production -f compose.production.yml ps
 docker compose --env-file .env.production -f compose.production.yml logs --tail=100 api worker scheduler caddy
-curl --fail https://jasato.com/api/health/ready
+curl --fail https://supportops-ai.jasato.com/api/health/ready
 ```
 
 La disponibilidad de API comprueba PostgreSQL y Redis; no garantiza que los trabajadores estén al día. Comprueba también casos pendientes, trabajos fallidos, espacio en disco, copias y un caso completo supervisado. Los logs rotan por tamaño. Las trazas OTLP requieren un receptor configurado. Establece retención de sesiones, auditoría, checkpoints y documentos antes de usar datos personales reales.

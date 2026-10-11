@@ -48,8 +48,8 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
       - name: Deploy immutable images
         env:
-          TARGET: ${{ vars.PRODUCTION_SSH_TARGET }}
-          REMOTE_PATH: ${{ vars.PRODUCTION_PATH }}
-          IMAGE_SHA: ${{ inputs.image_sha }}
-          INSTALL_ML: ${{ inputs.install_ml }}
-        run: bash scripts/remote-deploy.sh "$TARGET" "${REMOTE_PATH:-/opt/supportops-ai}" "$IMAGE_SHA" "$INSTALL_ML"
+          SUPPORTOPS_SSH_TARGET: ${{ vars.PRODUCTION_SSH_TARGET }}
+          SUPPORTOPS_DEPLOY_PATH: ${{ vars.PRODUCTION_PATH }}
+          SUPPORTOPS_IMAGE_SHA: ${{ inputs.image_sha }}
+          SUPPORTOPS_INSTALL_ML: ${{ inputs.install_ml }}
+        run: bash scripts/remote-deploy.sh

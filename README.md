@@ -91,10 +91,10 @@ src/supportops/
   entrypoints/     # API HTTP, worker/beat y CLI de administración
 migrations/        # Migraciones versionadas y políticas RLS
 web/               # Interfaz Next.js y pruebas Playwright
-tests/            # Pruebas unitarias y de integración real
+tests/             # Pruebas unitarias y de integración real
 scripts/           # Configuración, evaluaciones y operación
 data/             # Documentación ficticia y casos sintéticos
- deploy/           # Caddy e inicialización PostgreSQL
+deploy/            # Caddy e inicialización PostgreSQL
 .github/workflows/ # CI, publicación de imágenes y despliegue manual
 ```
 
@@ -112,11 +112,11 @@ Para `make e2e`, ejecuta `make web-check` una vez para instalar las dependencias
 
 GitHub Actions ejecuta comprobaciones estáticas, auditorías de dependencias, construcción Docker, pruebas con cobertura, navegador, evaluación de demo y la topología de producción. La publicación en GHCR y el despliegue son workflows manuales separados y comprueban que existe una CI satisfactoria para el commit seleccionado.
 
-## Producción: Hetzner, Ubuntu 24.04, jasato.com
+## Producción: Hetzner, Ubuntu 24.04, supportops-ai.jasato.com
 
 `compose.production.yml` contiene la topología para el VPS. Solo Caddy publica puertos, termina HTTPS y envía `/api/*` a FastAPI. Las imágenes de API y web se seleccionan por SHA de commit. La actualización realiza una copia de PostgreSQL antes de migrar.
 
-[Despliegue en Hetzner](docs/produccion.md) contiene preparación del servidor, DNS, primer usuario, publicación de imágenes, secretos de GitHub, despliegue, copias y recuperación. El despliegue público exige conocer el destino SSH y comprobar los servicios que ya atienden `jasato.com`. La prueba local con una CA de Caddy no demuestra que el certificado público o el VPS estén desplegados.
+[Despliegue en Hetzner](docs/produccion.md) contiene preparación del servidor, DNS, primer usuario, publicación de imágenes, secretos de GitHub, despliegue, copias y recuperación. El destino SSH queda preparado en `SUPPORTOPS_SSH_TARGET`, dentro de `.env.deploy` o como variable de entorno. No se establece ninguna conexión hasta ejecutar explícitamente el despliegue. La prueba local con una CA de Caddy no demuestra que el certificado público o el VPS estén desplegados.
 
 ## Documentación
 
