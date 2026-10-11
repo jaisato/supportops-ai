@@ -1,4 +1,4 @@
-.PHONY: configure up down seed check test e2e logs backup
+.PHONY: configure up down seed check test e2e logs backup test-docker check-docker web-check evaluate
 configure:
 	python3 scripts/configure.py
 up: configure

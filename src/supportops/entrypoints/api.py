@@ -5,6 +5,7 @@ from dataclasses import asdict
 from typing import Literal
 from uuid import UUID
 
+import structlog
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from opentelemetry import trace
@@ -107,9 +108,19 @@ def create_app(dependencies: Container | None = None) -> FastAPI:
                 if len(body) > 2_000_000:
                     return JSONResponse({"detail": "Cuerpo demasiado grande"}, status_code=413)
             request._body = bytes(body)
-        with trace.get_tracer("supportops-api").start_as_current_span("http.request") as span:
+        with trace.get_tracer("supportops-api").start_as_current_span(
+            "http.request", record_exception=False
+        ) as span:
             span.set_attribute("http.request.method", request.method)
-            response = await call_next(request)
+            try:
+                response = await call_next(request)
+            except Exception as exc:
+                # SQL/provider exceptions may contain payloads or bound parameters.
+                # Log the class, never the message, traceback or request body.
+                error = type(exc).__name__
+                structlog.get_logger().error("http_request_failed", error=error)
+                span.set_attribute("error.type", error)
+                response = JSONResponse({"detail": "Error interno del servidor"}, status_code=500)
             span.set_attribute("http.response.status_code", response.status_code)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"

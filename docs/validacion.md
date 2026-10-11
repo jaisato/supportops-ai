@@ -4,7 +4,7 @@ Validación de la implementación realizada el 11 de octubre de 2026 en Ubuntu 2
 
 | Comprobación | Resultado observado |
 | --- | --- |
-| Backend con PostgreSQL y Redis reales | 61 tests pasados; 94,10 % de cobertura de líneas y ramas |
+| Backend con PostgreSQL y Redis reales | 63 tests pasados; 94,13 % de cobertura de líneas y ramas |
 | Dominio | 100 % en el informe de cobertura |
 | Arquitectura | Contrato de capas de import-linter conservado; mypy estricto del núcleo sin errores |
 | Ruff | Lint y formato correctos |

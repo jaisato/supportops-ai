@@ -28,6 +28,7 @@ test("investigate, approve and verify a ticket through the real worker", async (
   await expect(page.getByText("Fuentes consultadas")).toBeVisible();
   await page.getByRole("button", { name: "Aprobar y ejecutar" }).click();
   await expect(page.locator(".detail .badge")).toHaveText("Resuelto");
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: "test-results/desktop.png", fullPage: true });
   await page.getByRole("button", { name: "Auditoría", exact: false }).click();
   await expect(

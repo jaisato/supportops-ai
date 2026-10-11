@@ -44,7 +44,7 @@ Cierra y abre la sesión para aplicar el grupo, y prueba `docker run --rm hello-
 ```bash
 mkdir -p ~/projects
 cd ~/projects
-git clone git@github.com:jaisato/supportops-ai.git
+git clone https://github.com/jaisato/supportops-ai.git
 cd supportops-ai
 make up
 make seed

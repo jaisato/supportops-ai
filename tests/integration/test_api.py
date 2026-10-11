@@ -278,3 +278,18 @@ def test_supervisor_can_retry_exhausted_job(authenticated, resources, identities
     run_job(resources, actor.tenant_id, job_id)
     with resources.db(actor.tenant_id) as work:
         assert work.tickets.get(ticket.id).status == Status.REVIEW
+
+
+def test_unexpected_error_does_not_leak_payload_in_response_or_logs(
+    authenticated, resources, monkeypatch, capsys
+):
+    def failure(*args):
+        raise RuntimeError("PRIVATE_TICKET_TEXT_AND_PASSWORD")
+
+    monkeypatch.setattr(resources.support, "search", failure)
+    response = authenticated.post("/api/knowledge/search", json={"query": "documento"})
+    captured = capsys.readouterr()
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Error interno del servidor"}
+    assert "PRIVATE_TICKET_TEXT_AND_PASSWORD" not in response.text + captured.out + captured.err
+    assert "RuntimeError" in captured.out
