@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-ml = ["sentence-transformers>=5,<6", "torch>=2.6,<3"]
+ml = ["sentence-transformers>=5,<7", "torch>=2.6,<3"]
 evals = []
 
 [dependency-groups]
