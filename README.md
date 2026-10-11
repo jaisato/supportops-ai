@@ -1,0 +1,130 @@
+# SupportOps AI
+
+Un centro de operaciones de soporte que investiga incidencias, consulta documentación de la organización, prepara una propuesta con fuentes y ejecuta una acción después de la aprobación de un supervisor.
+
+El producto permite demostrar ingeniería de IA aplicada: recuperación híbrida, salida estructurada del modelo, autorización independiente del LLM, procesos duraderos, aislamiento de organizaciones, idempotencia, evaluación y operación con Docker.
+
+## Arranque en Ubuntu WSL2
+
+Requisitos: Ubuntu 24.04 en WSL2, Docker Engine nativo con Compose, Git, Python 3 y Make. La instalación completa está en [WSL2 y desarrollo](docs/desarrollo.md). El código y los volúmenes deben estar en el filesystem Linux, por ejemplo `~/projects/supportops-ai`.
+
+```bash
+cd ~/projects/supportops-ai
+make up
+make seed
+```
+
+- Interfaz: <http://localhost:3010>
+- OpenAPI y pruebas manuales de la API: <http://localhost:8091/api/docs>
+- Disponibilidad: <http://localhost:8091/api/health/ready>
+
+`make up` genera `.env` con secretos aleatorios y permisos `0600`, construye las imágenes, espera PostgreSQL y Redis y aplica las migraciones. Una configuración existente se conserva. `make seed` crea dos organizaciones, cuatro usuarios y 36 documentos por organización; repetirlo no cambia las contraseñas ni reinicia las exportaciones.
+
+| Organización | Supervisor | Operador |
+| --- | --- | --- |
+| Empresa Demo 1, Pro | `supervisor@demo1.test` | `operator@demo1.test` |
+| Empresa Demo 2, Basic | `supervisor@demo2.test` | `operator@demo2.test` |
+
+Consulta **en tu equipo** `SUPPORTOPS_DEMO_PASSWORD` en `.env` para iniciar sesión. Es una contraseña generada para esta instalación, no un valor publicado en Git. La ingesta de datos de demostración está bloqueada en producción.
+
+## Prueba el producto
+
+1. Entra como supervisor y crea un caso de **exportación fallida E-104**. Selecciona una exportación con estado `failed` en el formulario.
+2. Espera la investigación. Comprueba la respuesta, sus fragmentos citados y el identificador de la acción propuesta.
+3. Aprueba. El trabajador reanuda el proceso, vuelve a verificar la autorización, reintenta la exportación del simulador y comprueba `completed`.
+4. En **Operaciones**, el contador debe ser uno. En **Auditoría** aparecen la propuesta, el supervisor y el resultado. Los mensajes duplicados no vuelven a ejecutar la operación.
+5. Prueba también una consulta de cuota y una solicitud de permisos. La primera puede resolverse con una respuesta; la segunda se escala. Un operador puede crear casos pero no aprobarlos.
+
+El simulador es una parte funcional y persistida del proyecto. No está conectado a un SaaS comercial ni envía correos: las acciones admitidas son registrar una respuesta, reintentar una exportación del simulador y registrar un escalado.
+
+## IA de demostración y proveedor real
+
+El arranque predeterminado utiliza `demo`: reglas deterministas y un vectorizador léxico por hashing. Funciona sin claves, GPU ni servicios de pago. La interfaz lo identifica expresamente. Sus resultados no representan la calidad de un LLM ni de embeddings neuronales.
+
+La implementación incluye un adaptador real para **Gemini mediante `google-genai`**, un adaptador **Sentence Transformers** para `intfloat/multilingual-e5-small` y reranking opcional con `CrossEncoder`. Para activarlos, sigue [IA, corpus y evaluación](docs/ia-y-evaluacion.md). Cada cambio de espacio de embeddings requiere reindexar los documentos.
+
+## Tecnologías y responsabilidad
+
+| Componente | Implementación |
+| --- | --- |
+| Lenguaje y dependencias | Python 3.12, uv y `uv.lock` |
+| API y contratos | FastAPI, Pydantic 2, Uvicorn |
+| Dominio y persistencia | dataclasses/Protocol, SQLAlchemy 2, Alembic, psycopg 3 |
+| Recuperación | PostgreSQL 17, pgvector 384 dimensiones, full-text español y RRF |
+| Inferencia y ranking | Google Gen AI SDK, Sentence Transformers, CrossEncoder |
+| Orquestación | LangGraph con checkpoints PostgreSQL e interrupciones duraderas |
+| Trabajos | Celery y Redis; outbox transaccional en PostgreSQL |
+| Seguridad de acceso | pwdlib/Argon2, sesiones opacas, CSRF, roles y RLS |
+| Interfaz | Next.js 16, React 19, TypeScript, CSS adaptable |
+| Observabilidad | OpenTelemetry/OTLP, métricas de latencia/tokens/coste y auditoría |
+| Calidad | pytest, pytest-cov, Playwright, Ruff, mypy, import-linter, pip-audit, juez LLM opcional |
+| Operación | Docker Engine, Docker Compose, Caddy, GitHub Actions, GHCR |
+
+Se eligen por su función y compatibilidad, sin afirmar que cada paquete sea el número uno en adopción. Las versiones exactas están en `uv.lock` y `web/package-lock.json`; [fuentes y decisiones](docs/decisiones.md) registra las referencias oficiales y los compromisos.
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+  UI[Next.js] --> API[FastAPI: adaptador HTTP]
+  API --> UC[Casos de uso]
+  UC --> D[Dominio: Ticket / Proposal / Principal]
+  UC --> P[Puertos: repositorios, UoW, Analyst, Embedder, Operations]
+  P --> DB[(PostgreSQL + pgvector)]
+  P --> LLM[Gemini / demo]
+  P --> ML[Sentence Transformers / hashing]
+  DB --> O[Outbox]
+  O --> C[Celery + Redis]
+  C --> G[LangGraph + checkpoints]
+  G --> UC
+  G --> H[Interrupción para aprobación]
+  H --> UI
+```
+
+El dominio y los casos de uso no importan FastAPI, SQLAlchemy, Celery o LangGraph. `import-linter` comprueba esa dirección de dependencias. Los adaptadores viven en infraestructura y los puntos de entrada componen el sistema. Consulta [DDD y arquitectura hexagonal](docs/arquitectura.md) para los contextos, invariantes, transacciones y límites de confianza.
+
+```text
+src/supportops/
+  domain/          # Agregado, estados, roles, invariantes y errores
+  application/     # Casos de uso, puertos y políticas deterministas
+  infrastructure/  # PostgreSQL, LLM, embeddings, auth, grafo y telemetría
+  entrypoints/     # API HTTP, worker/beat y CLI de administración
+migrations/        # Migraciones versionadas y políticas RLS
+web/               # Interfaz Next.js y pruebas Playwright
+tests/            # Pruebas unitarias y de integración real
+scripts/           # Configuración, evaluaciones y operación
+data/             # Documentación ficticia y casos sintéticos
+ deploy/           # Caddy e inicialización PostgreSQL
+.github/workflows/ # CI, publicación de imágenes y despliegue manual
+```
+
+## Pruebas y CI
+
+```bash
+make test-docker       # Unitarias + PostgreSQL/Redis reales, cobertura >=85 %
+make check-docker      # Ruff, mypy del núcleo e import-linter
+make web-check         # Node 24 en Docker: tipos, formato y auditoría npm
+make e2e               # Chromium real contra el stack levantado y con seed
+bash scripts/smoke-production.sh  # HTTPS local + backup y restauración aislados
+```
+
+Para `make e2e`, ejecuta `make web-check` una vez para instalar las dependencias de Playwright. Los informes están en `reports/htmlcov/index.html`, `reports/coverage.xml` y `web/playwright-report/index.html`. [Pruebas y CI](docs/pruebas.md) explica qué comprueba cada nivel, cómo reproducir fallos y qué no acredita la cobertura.
+
+GitHub Actions ejecuta comprobaciones estáticas, auditorías de dependencias, construcción Docker, pruebas con cobertura, navegador, evaluación de demo y la topología de producción. La publicación en GHCR y el despliegue son workflows manuales separados y comprueban que existe una CI satisfactoria para el commit seleccionado.
+
+## Producción: Hetzner, Ubuntu 24.04, jasato.com
+
+`compose.production.yml` contiene la topología para el VPS. Solo Caddy publica puertos, termina HTTPS y envía `/api/*` a FastAPI. Las imágenes de API y web se seleccionan por SHA de commit. La actualización realiza una copia de PostgreSQL antes de migrar.
+
+[Despliegue en Hetzner](docs/produccion.md) contiene preparación del servidor, DNS, primer usuario, publicación de imágenes, secretos de GitHub, despliegue, copias y recuperación. El despliegue público exige conocer el destino SSH y comprobar los servicios que ya atienden `jasato.com`. La prueba local con una CA de Caddy no demuestra que el certificado público o el VPS estén desplegados.
+
+## Documentación
+
+- [Montaje y trabajo diario en WSL2](docs/desarrollo.md)
+- [DDD, arquitectura hexagonal y seguridad](docs/arquitectura.md)
+- [IA, evaluaciones y límites del corpus](docs/ia-y-evaluacion.md)
+- [Tests, cobertura y GitHub Actions](docs/pruebas.md)
+- [Producción, copias, restauración y operación](docs/produccion.md)
+- [Decisiones técnicas y documentación oficial](docs/decisiones.md)
+- [Recorrido de la API](docs/api.md)
+- [Evidencia de validación de la entrega](docs/validacion.md)

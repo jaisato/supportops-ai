@@ -1,0 +1,73 @@
+# Pruebas, cobertura y CI
+
+## Reproducción local
+
+```bash
+make up
+make seed
+make test-docker
+make check-docker
+make web-check
+make e2e
+bash scripts/smoke-production.sh
+```
+
+`make test-docker` construye el target `test` del Dockerfile. No necesita uv instalado en Ubuntu. La imagen ejecuta pytest como el UID/GID de tu usuario para que los informes sean editables. `make web-check` ejecuta Node 24 en Docker y prepara las dependencias del navegador. Playwright usa su imagen oficial con Chromium, red del host Linux y la misma versión bloqueada en npm.
+
+Alternativa rápida con uv:
+
+```bash
+make check
+make test
+uv run python scripts/local.py pytest tests/integration/test_workflow.py -v
+```
+
+El fichero `.env` local no se publica. `scripts/local.py` configura las URLs de las dependencias Docker. Si ejecutas pytest directamente sin esas URLs, las pruebas de integración se omiten; ese resultado **no sustituye** `make test` ni valida PostgreSQL.
+
+## Niveles y riesgos que comprueban
+
+| Nivel | Evidencia que aporta |
+| --- | --- |
+| Dominio | Transiciones, aprobación exacta, roles, aislamiento del actor, argumentos y digest |
+| Contrato del proveedor | Esquema cerrado, citas inexistentes, herramientas inválidas y recuento de uso; SDK simulado |
+| API + PostgreSQL + Redis | Cookie/CSRF, bloqueo de acceso, sesiones, límites, ingesta, búsqueda, métricas, RLS y auditoría sin edición |
+| Flujo persistido | Reinicio, checkpoint anterior a la interrupción, rechazo, intentos, leases y aprobación concurrente |
+| Idempotencia | Cuatro aprobaciones/ejecuciones concurrentes producen un efecto y un recibo |
+| Administración | Migraciones repetidas, seed repetido, usuarios y bloqueo del seed en producción |
+| Navegador | Login, crear/investigar/aprobar, rechazo, búsqueda de fuentes y pantalla móvil |
+| Operación | Topología de producción independiente, HTTPS con CA local, dump y restauración que revierte un cambio conocido |
+
+La fixture de integración crea una base `supportops_test_<aleatorio>`, aplica migraciones y checkpoints y usa el rol de runtime. Al terminar elimina **solo esa base**, nunca la base `supportops` con tus datos. Redis usa la base 15 para los tests. No ejecutes esta suite con URLs de producción.
+
+## Cobertura
+
+pytest-cov mide líneas y ramas de todo `src/supportops`; no elimina del denominador los adaptadores opcionales de ML o telemetría. El umbral es 85 %. Las herramientas, scripts de operación, TypeScript y migraciones no se suman a la cobertura Python: tienen comprobaciones específicas. mypy estricto se aplica al núcleo, no a todos los adaptadores de terceros.
+
+- HTML: `reports/htmlcov/index.html`.
+- XML para CI: `reports/coverage.xml`.
+- Navegador: `web/playwright-report/index.html`, capturas y trazas en `web/test-results`.
+- Evaluación: `reports/evaluation.json`.
+- Aceptación de producción: `reports/production-smoke.json`.
+
+Una cifra alta no prueba calidad del LLM, seguridad exhaustiva ni capacidad de carga. No se han definido SLOs de carga para tráfico público; los tiempos de demo se miden con reglas locales y corpus pequeño.
+
+## GitHub Actions
+
+`ci.yml` se ejecuta en push y pull request. Sus jobs:
+
+1. **quality:** entorno uv bloqueado, Ruff, formato, mypy, límites de importación, pip-audit; Node 24, TypeScript, Prettier y npm audit.
+2. **integration:** construye el stack, carga datos, ejecuta pytest con cobertura mínima, Playwright, evaluación de 50 casos y la prueba aislada de producción. Publica los informes como artefactos durante 14 días y recoge logs al fallar.
+
+`images.yml` publica imágenes privadas en GHCR solo después de encontrar una CI satisfactoria para el mismo SHA. Incluye provenance y SBOM. La imagen API opcional con ML usa sufijo `-ml`. `deploy.yml` exige un SHA completo y una publicación satisfactoria; usa el environment `production`, acceso SSH preconfigurado y comprobación estricta de la clave del host. Ambos son manuales para separar validar, publicar y desplegar.
+
+Las acciones se fijan por commit y Dependabot propone actualizaciones semanales de uv, npm, Docker y Actions. Eso no implica que una actualización pueda aceptarse sin volver a ejecutar la suite. Los contenedores base se actualizan dentro de sus tags de versión; para reconstrucción binaria estricta, conserva los digests de las imágenes publicadas.
+
+## Diagnosticar un fallo de navegador
+
+```bash
+# Repite la suite después de levantar y sembrar el stack.
+make e2e
+# Abre web/playwright-report/index.html en un navegador.
+```
+
+La suite guarda traza y captura al fallar. Los tests usan el worker real y esperan estados observables; no cambian directamente los estados por SQL. Los casos sintéticos creados por E2E quedan en la organización demo y pueden verse en la interfaz. No uses la suite contra producción.

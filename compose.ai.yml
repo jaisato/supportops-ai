@@ -1,0 +1,13 @@
+services:
+  api:
+    build:
+      args: {INSTALL_ML: "true"}
+  worker:
+    build:
+      args: {INSTALL_ML: "true"}
+  scheduler:
+    build:
+      args: {INSTALL_ML: "true"}
+  migrate:
+    build:
+      args: {INSTALL_ML: "true"}

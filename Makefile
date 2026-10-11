@@ -1,0 +1,36 @@
+.PHONY: configure up down seed check test e2e logs backup
+configure:
+	python3 scripts/configure.py
+up: configure
+	docker compose up -d --build --wait
+down:
+	docker compose down
+seed:
+	docker compose exec -T api python -m supportops.entrypoints.cli seed
+check:
+	uv sync --frozen
+	uv run ruff check src tests scripts migrations
+	uv run ruff format --check src tests scripts migrations
+	uv run mypy
+	uv run lint-imports
+	docker compose config --quiet
+test:
+	uv run python scripts/local.py pytest --cov --cov-report=term-missing --cov-report=xml:reports/coverage.xml --cov-report=html:reports/htmlcov
+e2e:
+	bash scripts/e2e.sh
+logs:
+	docker compose logs -f --tail=100 api worker scheduler
+backup:
+	bash scripts/backup.sh
+
+# Fully containerized alternative; no host Python packages or Node required.
+test-docker:
+	mkdir -p reports
+	LOCAL_UID=$$(id -u) LOCAL_GID=$$(id -g) docker compose -f compose.yml -f compose.test.yml run --build --rm test
+check-docker:
+	LOCAL_UID=$$(id -u) LOCAL_GID=$$(id -g) docker compose -f compose.yml -f compose.test.yml run --build --rm test sh -c 'ruff check src tests scripts migrations && ruff format --check src tests scripts migrations && mypy --cache-dir=/tmp/mypy && lint-imports --no-cache'
+	docker compose config --quiet
+web-check:
+	docker run --rm --user $$(id -u):$$(id -g) -e npm_config_cache=/tmp/npm -v "$(CURDIR)/web:/work" -w /work node:24-bookworm-slim sh -c 'npm ci && npm run typecheck && npm run format:check && npm audit --audit-level=high'
+evaluate:
+	uv run python scripts/local.py python scripts/evaluate.py --split test --output reports/evaluation.json

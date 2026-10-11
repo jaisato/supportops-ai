@@ -1,0 +1,55 @@
+name: Deploy to Hetzner
+on:
+  workflow_dispatch:
+    inputs:
+      image_sha:
+        description: Complete SHA of a successfully tested and published commit
+        required: true
+        type: string
+
+      install_ml:
+        description: Use the published API image with CPU embeddings
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: supportops-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: {ref: "${{ inputs.image_sha }}"}
+      - name: Verify image revision and publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_SHA: ${{ inputs.image_sha }}
+        run: |
+          [[ "$IMAGE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          state=$(gh run list --workflow images.yml --commit "$IMAGE_SHA" --json conclusion --jq '[.[] | select(.conclusion == "success")] | length')
+          test "$state" -gt 0
+      - name: Configure authenticated SSH transport
+        env:
+          SSH_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.PRODUCTION_KNOWN_HOSTS }}
+        run: |
+          test -n "$SSH_KEY" && test -n "$KNOWN_HOSTS"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+      - name: Deploy immutable images
+        env:
+          TARGET: ${{ vars.PRODUCTION_SSH_TARGET }}
+          REMOTE_PATH: ${{ vars.PRODUCTION_PATH }}
+          IMAGE_SHA: ${{ inputs.image_sha }}
+          INSTALL_ML: ${{ inputs.install_ml }}
+        run: bash scripts/remote-deploy.sh "$TARGET" "${REMOTE_PATH:-/opt/supportops-ai}" "$IMAGE_SHA" "$INSTALL_ML"

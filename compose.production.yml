@@ -1,0 +1,128 @@
+name: supportops-production
+x-app: &app
+  image: ${API_IMAGE:?Set an immutable API_IMAGE}
+  environment: &environment
+    SUPPORTOPS_ENVIRONMENT: production
+    SUPPORTOPS_PUBLIC_ORIGIN: ${SUPPORTOPS_PUBLIC_ORIGIN:?HTTPS origin required}
+    SUPPORTOPS_PROVIDER: ${SUPPORTOPS_PROVIDER:-demo}
+    SUPPORTOPS_GEMINI_API_KEY: ${SUPPORTOPS_GEMINI_API_KEY:-}
+    SUPPORTOPS_GEMINI_MODEL: ${SUPPORTOPS_GEMINI_MODEL:-gemini-3.8-flash}
+    SUPPORTOPS_EMBEDDING_BACKEND: ${SUPPORTOPS_EMBEDDING_BACKEND:-hash}
+    SUPPORTOPS_EMBEDDING_MODEL: ${SUPPORTOPS_EMBEDDING_MODEL:-intfloat/multilingual-e5-small}
+    SUPPORTOPS_RERANKER_MODEL: ${SUPPORTOPS_RERANKER_MODEL:-}
+    SUPPORTOPS_MODEL_INPUT_USD_PER_MILLION: ${SUPPORTOPS_MODEL_INPUT_USD_PER_MILLION:-0}
+    SUPPORTOPS_MODEL_OUTPUT_USD_PER_MILLION: ${SUPPORTOPS_MODEL_OUTPUT_USD_PER_MILLION:-0}
+    SUPPORTOPS_OTLP_ENDPOINT: ${SUPPORTOPS_OTLP_ENDPOINT:-}
+    SUPPORTOPS_OTLP_HEADERS: ${SUPPORTOPS_OTLP_HEADERS:-}
+    SUPPORTOPS_DATABASE_URL: postgresql+psycopg://supportops_app:${APP_DB_PASSWORD:?Required}@postgres:5432/supportops
+    SUPPORTOPS_REDIS_URL: redis://:${REDIS_PASSWORD:?Required}@redis:6379/0
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  volumes: [model_cache:/home/app/.cache]
+  mem_limit: 2g
+  cpus: 1.5
+  logging: &logging
+    driver: json-file
+    options: {max-size: 10m, max-file: "3"}
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_healthy}
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: supportops
+      POSTGRES_USER: supportops
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Required}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Required}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U supportops -d supportops"]
+      interval: 5s
+      retries: 20
+      timeout: 3s
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 1g
+  redis:
+    image: redis:7.4-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Required}
+    command: [sh, -c, 'exec redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction --requirepass "$${REDIS_PASSWORD}"']
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$${REDIS_PASSWORD}" redis-cli ping | grep -q PONG']
+      interval: 5s
+      retries: 20
+      timeout: 3s
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 384m
+  migrate:
+    <<: *app
+    profiles: [tools]
+    environment:
+      <<: *environment
+      SUPPORTOPS_ADMIN_DATABASE_URL: postgresql+psycopg://supportops:${POSTGRES_PASSWORD}@postgres:5432/supportops
+    command: [python, -m, supportops.entrypoints.cli, migrate]
+    restart: "no"
+  api:
+    <<: *app
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/ready')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  worker:
+    <<: *app
+    command: [celery, -A, supportops.entrypoints.worker:celery, worker, --loglevel=INFO, --concurrency=2]
+  scheduler:
+    <<: *app
+    mem_limit: 512m
+    command: [celery, -A, supportops.entrypoints.worker:celery, beat, --loglevel=INFO, --schedule=/tmp/celerybeat]
+  web:
+    image: ${WEB_IMAGE:?Set an immutable WEB_IMAGE}
+    environment: {API_INTERNAL_ORIGIN: "http://api:8000", HOSTNAME: "0.0.0.0"}
+    restart: unless-stopped
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 512m
+    logging: *logging
+    depends_on:
+      api: {condition: service_healthy}
+  caddy:
+    image: caddy:2-alpine
+    healthcheck:
+      test: [CMD, wget, --quiet, --spider, http://127.0.0.1:8080/healthz]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    environment:
+      DOMAIN: ${DOMAIN:?Required}
+      ACME_EMAIL: ${ACME_EMAIL:?Required}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+    logging: *logging
+    depends_on: [web]
+    mem_limit: 256m
+
+volumes:
+  pgdata:
+  redisdata:
+  model_cache:
+  caddy_data:
+  caddy_config:

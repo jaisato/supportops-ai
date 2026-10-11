@@ -1,0 +1,68 @@
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with: {version: "0.13.0", enable-cache: true}
+      - run: uv sync --frozen
+      - run: uv run ruff check src tests scripts migrations
+      - run: uv run ruff format --check src tests scripts migrations
+      - run: uv run mypy
+      - run: uv run lint-imports
+      - run: uv run pip-audit
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: {node-version: "24", cache: npm, cache-dependency-path: web/package-lock.json}
+      - run: npm ci && npm run typecheck && npm run format:check && npm audit --audit-level=high
+        working-directory: web
+
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with: {version: "0.13.0", enable-cache: true}
+      - run: uv sync --frozen
+      - run: python3 scripts/configure.py
+      - run: docker compose up -d --build --wait --wait-timeout 180
+      - run: docker compose exec -T api python -m supportops.entrypoints.cli seed
+      - name: Unit and PostgreSQL integration tests, coverage >= 85%
+        run: make test
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: {node-version: "24", cache: npm, cache-dependency-path: web/package-lock.json}
+      - run: npm ci
+        working-directory: web
+      - run: bash scripts/e2e.sh
+      - name: Baseline evaluation (no paid API)
+        run: uv run python scripts/local.py python scripts/evaluate.py --split test --output reports/evaluation.json
+      - name: Production topology, local TLS and actual backup/restore
+        run: bash scripts/smoke-production.sh
+      - name: Docker logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=100
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: test-reports
+          path: |
+            reports/
+            web/playwright-report/
+            web/test-results/
+          retention-days: 14
+      - run: docker compose down
+        if: always()

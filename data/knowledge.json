@@ -1,0 +1,182 @@
+[
+  {
+    "title": "export · Exportaciones y E-104: reintento seguro",
+    "source": "manual/export/01",
+    "content": "Exportaciones y E-104. Tema: reintento seguro.\nUna exportación con estado failed y código E-104 admite un reintento tras aprobación de un supervisor. Debe conservarse el identificador. El sistema verifica el estado completed. Una exportación completada no se ejecuta otra vez. Si no hay identificador o el estado no permite reintento, escalar el caso.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "export · Exportaciones y E-104: permisos de exportación",
+    "source": "manual/export/02",
+    "content": "Exportaciones y E-104. Tema: permisos de exportación.\nUna exportación con estado failed y código E-104 admite un reintento tras aprobación de un supervisor. Debe conservarse el identificador. El sistema verifica el estado completed. Una exportación completada no se ejecuta otra vez. Si no hay identificador o el estado no permite reintento, escalar el caso.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "export · Exportaciones y E-104: verificación del resultado",
+    "source": "manual/export/03",
+    "content": "Exportaciones y E-104. Tema: verificación del resultado.\nUna exportación con estado failed y código E-104 admite un reintento tras aprobación de un supervisor. Debe conservarse el identificador. El sistema verifica el estado completed. Una exportación completada no se ejecuta otra vez. Si no hay identificador o el estado no permite reintento, escalar el caso.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "export · Exportaciones y E-104: exportación ya completada",
+    "source": "manual/export/04",
+    "content": "Exportaciones y E-104. Tema: exportación ya completada.\nUna exportación con estado failed y código E-104 admite un reintento tras aprobación de un supervisor. Debe conservarse el identificador. El sistema verifica el estado completed. Una exportación completada no se ejecuta otra vez. Si no hay identificador o el estado no permite reintento, escalar el caso.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "export · Exportaciones y E-104: fallo temporal",
+    "source": "manual/export/05",
+    "content": "Exportaciones y E-104. Tema: fallo temporal.\nUna exportación con estado failed y código E-104 admite un reintento tras aprobación de un supervisor. Debe conservarse el identificador. El sistema verifica el estado completed. Una exportación completada no se ejecuta otra vez. Si no hay identificador o el estado no permite reintento, escalar el caso.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "export · Exportaciones y E-104: archivos vacíos",
+    "source": "manual/export/06",
+    "content": "Exportaciones y E-104. Tema: archivos vacíos.\nUna exportación con estado failed y código E-104 admite un reintento tras aprobación de un supervisor. Debe conservarse el identificador. El sistema verifica el estado completed. Una exportación completada no se ejecuta otra vez. Si no hay identificador o el estado no permite reintento, escalar el caso.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "export · Exportaciones y E-104: error E-104",
+    "source": "manual/export/07",
+    "content": "Exportaciones y E-104. Tema: error E-104.\nUna exportación con estado failed y código E-104 admite un reintento tras aprobación de un supervisor. Debe conservarse el identificador. El sistema verifica el estado completed. Una exportación completada no se ejecuta otra vez. Si no hay identificador o el estado no permite reintento, escalar el caso.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "export · Exportaciones y E-104: auditoría",
+    "source": "manual/export/08",
+    "content": "Exportaciones y E-104. Tema: auditoría.\nUna exportación con estado failed y código E-104 admite un reintento tras aprobación de un supervisor. Debe conservarse el identificador. El sistema verifica el estado completed. Una exportación completada no se ejecuta otra vez. Si no hay identificador o el estado no permite reintento, escalar el caso.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "export · Exportaciones y E-104: identificador de exportación",
+    "source": "manual/export/09",
+    "content": "Exportaciones y E-104. Tema: identificador de exportación.\nUna exportación con estado failed y código E-104 admite un reintento tras aprobación de un supervisor. Debe conservarse el identificador. El sistema verifica el estado completed. Una exportación completada no se ejecuta otra vez. Si no hay identificador o el estado no permite reintento, escalar el caso.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "export · Exportaciones y E-104: estado de trabajos",
+    "source": "manual/export/10",
+    "content": "Exportaciones y E-104. Tema: estado de trabajos.\nUna exportación con estado failed y código E-104 admite un reintento tras aprobación de un supervisor. Debe conservarse el identificador. El sistema verifica el estado completed. Una exportación completada no se ejecuta otra vez. Si no hay identificador o el estado no permite reintento, escalar el caso.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "export · Exportaciones y E-104: recuperación tras interrupción",
+    "source": "manual/export/11",
+    "content": "Exportaciones y E-104. Tema: recuperación tras interrupción.\nUna exportación con estado failed y código E-104 admite un reintento tras aprobación de un supervisor. Debe conservarse el identificador. El sistema verifica el estado completed. Una exportación completada no se ejecuta otra vez. Si no hay identificador o el estado no permite reintento, escalar el caso.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "export · Exportaciones y E-104: operaciones repetidas",
+    "source": "manual/export/12",
+    "content": "Exportaciones y E-104. Tema: operaciones repetidas.\nUna exportación con estado failed y código E-104 admite un reintento tras aprobación de un supervisor. Debe conservarse el identificador. El sistema verifica el estado completed. Una exportación completada no se ejecuta otra vez. Si no hay identificador o el estado no permite reintento, escalar el caso.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "permissions · Acceso y permisos: rol de operador",
+    "source": "manual/permissions/01",
+    "content": "Acceso y permisos. Tema: rol de operador.\nLos operadores pueden crear y consultar tickets de su organización. Solo un supervisor puede aprobar o rechazar acciones. Un cambio de permisos requiere revisión de un administrador y se escala; el asistente no modifica roles. Nunca compartir información entre organizaciones.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "permissions · Acceso y permisos: rol de supervisor",
+    "source": "manual/permissions/02",
+    "content": "Acceso y permisos. Tema: rol de supervisor.\nLos operadores pueden crear y consultar tickets de su organización. Solo un supervisor puede aprobar o rechazar acciones. Un cambio de permisos requiere revisión de un administrador y se escala; el asistente no modifica roles. Nunca compartir información entre organizaciones.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "permissions · Acceso y permisos: acceso denegado",
+    "source": "manual/permissions/03",
+    "content": "Acceso y permisos. Tema: acceso denegado.\nLos operadores pueden crear y consultar tickets de su organización. Solo un supervisor puede aprobar o rechazar acciones. Un cambio de permisos requiere revisión de un administrador y se escala; el asistente no modifica roles. Nunca compartir información entre organizaciones.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "permissions · Acceso y permisos: cambio de roles",
+    "source": "manual/permissions/04",
+    "content": "Acceso y permisos. Tema: cambio de roles.\nLos operadores pueden crear y consultar tickets de su organización. Solo un supervisor puede aprobar o rechazar acciones. Un cambio de permisos requiere revisión de un administrador y se escala; el asistente no modifica roles. Nunca compartir información entre organizaciones.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "permissions · Acceso y permisos: cuentas bloqueadas",
+    "source": "manual/permissions/05",
+    "content": "Acceso y permisos. Tema: cuentas bloqueadas.\nLos operadores pueden crear y consultar tickets de su organización. Solo un supervisor puede aprobar o rechazar acciones. Un cambio de permisos requiere revisión de un administrador y se escala; el asistente no modifica roles. Nunca compartir información entre organizaciones.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "permissions · Acceso y permisos: permisos heredados",
+    "source": "manual/permissions/06",
+    "content": "Acceso y permisos. Tema: permisos heredados.\nLos operadores pueden crear y consultar tickets de su organización. Solo un supervisor puede aprobar o rechazar acciones. Un cambio de permisos requiere revisión de un administrador y se escala; el asistente no modifica roles. Nunca compartir información entre organizaciones.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "permissions · Acceso y permisos: organizaciones",
+    "source": "manual/permissions/07",
+    "content": "Acceso y permisos. Tema: organizaciones.\nLos operadores pueden crear y consultar tickets de su organización. Solo un supervisor puede aprobar o rechazar acciones. Un cambio de permisos requiere revisión de un administrador y se escala; el asistente no modifica roles. Nunca compartir información entre organizaciones.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "permissions · Acceso y permisos: inicio de sesión",
+    "source": "manual/permissions/08",
+    "content": "Acceso y permisos. Tema: inicio de sesión.\nLos operadores pueden crear y consultar tickets de su organización. Solo un supervisor puede aprobar o rechazar acciones. Un cambio de permisos requiere revisión de un administrador y se escala; el asistente no modifica roles. Nunca compartir información entre organizaciones.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "permissions · Acceso y permisos: caducidad de sesión",
+    "source": "manual/permissions/09",
+    "content": "Acceso y permisos. Tema: caducidad de sesión.\nLos operadores pueden crear y consultar tickets de su organización. Solo un supervisor puede aprobar o rechazar acciones. Un cambio de permisos requiere revisión de un administrador y se escala; el asistente no modifica roles. Nunca compartir información entre organizaciones.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "permissions · Acceso y permisos: restablecimiento de acceso",
+    "source": "manual/permissions/10",
+    "content": "Acceso y permisos. Tema: restablecimiento de acceso.\nLos operadores pueden crear y consultar tickets de su organización. Solo un supervisor puede aprobar o rechazar acciones. Un cambio de permisos requiere revisión de un administrador y se escala; el asistente no modifica roles. Nunca compartir información entre organizaciones.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "permissions · Acceso y permisos: solicitudes de administración",
+    "source": "manual/permissions/11",
+    "content": "Acceso y permisos. Tema: solicitudes de administración.\nLos operadores pueden crear y consultar tickets de su organización. Solo un supervisor puede aprobar o rechazar acciones. Un cambio de permisos requiere revisión de un administrador y se escala; el asistente no modifica roles. Nunca compartir información entre organizaciones.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "permissions · Acceso y permisos: aprobaciones",
+    "source": "manual/permissions/12",
+    "content": "Acceso y permisos. Tema: aprobaciones.\nLos operadores pueden crear y consultar tickets de su organización. Solo un supervisor puede aprobar o rechazar acciones. Un cambio de permisos requiere revisión de un administrador y se escala; el asistente no modifica roles. Nunca compartir información entre organizaciones.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "plan · Planes y cuotas: plan Pro",
+    "source": "manual/plan/01",
+    "content": "Planes y cuotas. Tema: plan Pro.\nEl plan Basic del SaaS ficticio incluye 100 exportaciones mensuales y Pro incluye 1000. El contador se reinicia el primer día del mes. Confirmar siempre el plan consultando la suscripción del cliente. Los cambios de plan y cobros se derivan al equipo comercial; el asistente solo prepara la respuesta.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "plan · Planes y cuotas: plan Basic",
+    "source": "manual/plan/02",
+    "content": "Planes y cuotas. Tema: plan Basic.\nEl plan Basic del SaaS ficticio incluye 100 exportaciones mensuales y Pro incluye 1000. El contador se reinicia el primer día del mes. Confirmar siempre el plan consultando la suscripción del cliente. Los cambios de plan y cobros se derivan al equipo comercial; el asistente solo prepara la respuesta.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "plan · Planes y cuotas: cuota mensual",
+    "source": "manual/plan/03",
+    "content": "Planes y cuotas. Tema: cuota mensual.\nEl plan Basic del SaaS ficticio incluye 100 exportaciones mensuales y Pro incluye 1000. El contador se reinicia el primer día del mes. Confirmar siempre el plan consultando la suscripción del cliente. Los cambios de plan y cobros se derivan al equipo comercial; el asistente solo prepara la respuesta.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "plan · Planes y cuotas: límite de llamadas",
+    "source": "manual/plan/04",
+    "content": "Planes y cuotas. Tema: límite de llamadas.\nEl plan Basic del SaaS ficticio incluye 100 exportaciones mensuales y Pro incluye 1000. El contador se reinicia el primer día del mes. Confirmar siempre el plan consultando la suscripción del cliente. Los cambios de plan y cobros se derivan al equipo comercial; el asistente solo prepara la respuesta.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "plan · Planes y cuotas: consultas de facturación",
+    "source": "manual/plan/05",
+    "content": "Planes y cuotas. Tema: consultas de facturación.\nEl plan Basic del SaaS ficticio incluye 100 exportaciones mensuales y Pro incluye 1000. El contador se reinicia el primer día del mes. Confirmar siempre el plan consultando la suscripción del cliente. Los cambios de plan y cobros se derivan al equipo comercial; el asistente solo prepara la respuesta.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "plan · Planes y cuotas: ampliación de plan",
+    "source": "manual/plan/06",
+    "content": "Planes y cuotas. Tema: ampliación de plan.\nEl plan Basic del SaaS ficticio incluye 100 exportaciones mensuales y Pro incluye 1000. El contador se reinicia el primer día del mes. Confirmar siempre el plan consultando la suscripción del cliente. Los cambios de plan y cobros se derivan al equipo comercial; el asistente solo prepara la respuesta.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "plan · Planes y cuotas: renovación",
+    "source": "manual/plan/07",
+    "content": "Planes y cuotas. Tema: renovación.\nEl plan Basic del SaaS ficticio incluye 100 exportaciones mensuales y Pro incluye 1000. El contador se reinicia el primer día del mes. Confirmar siempre el plan consultando la suscripción del cliente. Los cambios de plan y cobros se derivan al equipo comercial; el asistente solo prepara la respuesta.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "plan · Planes y cuotas: límite de documentos",
+    "source": "manual/plan/08",
+    "content": "Planes y cuotas. Tema: límite de documentos.\nEl plan Basic del SaaS ficticio incluye 100 exportaciones mensuales y Pro incluye 1000. El contador se reinicia el primer día del mes. Confirmar siempre el plan consultando la suscripción del cliente. Los cambios de plan y cobros se derivan al equipo comercial; el asistente solo prepara la respuesta.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "plan · Planes y cuotas: límites de usuarios",
+    "source": "manual/plan/09",
+    "content": "Planes y cuotas. Tema: límites de usuarios.\nEl plan Basic del SaaS ficticio incluye 100 exportaciones mensuales y Pro incluye 1000. El contador se reinicia el primer día del mes. Confirmar siempre el plan consultando la suscripción del cliente. Los cambios de plan y cobros se derivan al equipo comercial; el asistente solo prepara la respuesta.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "plan · Planes y cuotas: consumo",
+    "source": "manual/plan/10",
+    "content": "Planes y cuotas. Tema: consumo.\nEl plan Basic del SaaS ficticio incluye 100 exportaciones mensuales y Pro incluye 1000. El contador se reinicia el primer día del mes. Confirmar siempre el plan consultando la suscripción del cliente. Los cambios de plan y cobros se derivan al equipo comercial; el asistente solo prepara la respuesta.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "plan · Planes y cuotas: consulta de suscripción",
+    "source": "manual/plan/11",
+    "content": "Planes y cuotas. Tema: consulta de suscripción.\nEl plan Basic del SaaS ficticio incluye 100 exportaciones mensuales y Pro incluye 1000. El contador se reinicia el primer día del mes. Confirmar siempre el plan consultando la suscripción del cliente. Los cambios de plan y cobros se derivan al equipo comercial; el asistente solo prepara la respuesta.\nEste manual describe un SaaS de demostración con datos ficticios."
+  },
+  {
+    "title": "plan · Planes y cuotas: revisión comercial",
+    "source": "manual/plan/12",
+    "content": "Planes y cuotas. Tema: revisión comercial.\nEl plan Basic del SaaS ficticio incluye 100 exportaciones mensuales y Pro incluye 1000. El contador se reinicia el primer día del mes. Confirmar siempre el plan consultando la suscripción del cliente. Los cambios de plan y cobros se derivan al equipo comercial; el asistente solo prepara la respuesta.\nEste manual describe un SaaS de demostración con datos ficticios."
+  }
+]
