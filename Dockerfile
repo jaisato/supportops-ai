@@ -21,7 +21,7 @@ USER app
 CMD ["pytest", "--cov", "--cov-report=term-missing", "--cov-report=xml:/app/reports/coverage.xml", "--cov-report=html:/app/reports/htmlcov"]
 
 FROM python:3.12-slim-bookworm AS base
-RUN useradd --uid 10001 --create-home app
+RUN useradd --uid 10001 --create-home app && install -d -o app -g app /home/app/.cache /home/app/.cache/huggingface
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/app/.venv/bin:$PATH" HF_HOME=/home/app/.cache/huggingface
 COPY --from=builder --chown=app:app /app/.venv /app/.venv

@@ -40,6 +40,8 @@ jobs:
       - run: uv sync --frozen
       - run: python3 scripts/configure.py
       - run: docker compose up -d --build --wait --wait-timeout 180
+      - name: Non-root runtime can persist downloaded models
+        run: docker compose exec -T api python -c "from pathlib import Path; p=Path('/home/app/.cache/.ci-probe'); p.write_text('ok'); p.unlink()"
       - run: docker compose exec -T api python -m supportops.entrypoints.cli seed
       - name: Unit and PostgreSQL integration tests, coverage >= 85%
         run: make test

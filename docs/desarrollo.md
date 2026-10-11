@@ -89,3 +89,11 @@ make evaluate
 - **Documentos sin resultados después de cambiar embeddings:** vuelve a indexar. La consulta filtra por el identificador del espacio vectorial.
 - **Puertos ocupados:** cambia los cuatro puertos en `.env` si hace falta. No detengas otros proyectos para liberar puertos sin revisar su uso.
 - **WSL sin memoria al cargar modelos:** reduce la concurrencia del worker a uno, desactiva el reranker o asigna más RAM a WSL según la [configuración de Microsoft](https://learn.microsoft.com/windows/wsl/wsl-config).
+
+Si conservas un volumen de caché creado por una imagen anterior con propietario root, corrige únicamente ese volumen del proyecto antes de activar ML:
+
+```bash
+docker run --rm --user 0 --cap-drop ALL --cap-add CHOWN -v supportops_model_cache:/cache supportops-api:local chown -R 10001:10001 /cache
+```
+
+Las imágenes actuales crean el directorio con el UID 10001 antes de montar el volumen; la CI verifica que la aplicación pueda escribir en él sin root.
