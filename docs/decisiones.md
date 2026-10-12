@@ -26,9 +26,11 @@ El analista real usa Google Gen AI SDK. El modelo produce una propuesta, no ejec
 
 El destino solicitado es Hetzner con Ubuntu 24.04. Compose y Caddy permiten desplegar el mismo tipo de imagen probado localmente, con HTTPS y almacenamiento persistente. No se añade AWS/Terraform/Kubernetes porque el despliegue solicitado es un único VPS. Se documentan indisponibilidad durante actualización, copia previa y recuperación. [Docker Engine en Ubuntu](https://docs.docker.com/engine/install/ubuntu/), [Compose en producción](https://docs.docker.com/compose/how-tos/production/), [Caddy HTTPS](https://caddyserver.com/docs/automatic-https), [Hetzner Cloud](https://docs.hetzner.com/cloud/).
 
-## ADR 007: evaluar sin introducir dependencias vulnerables
+## ADR 007: Ragas como evaluador de fidelidad
 
-La evaluación combina etiquetas de escenarios, recuperación real, tests de invariantes y un juez textual opcional con esquema Pydantic. Ragas se investigó y se probó, pero se retiró del lockfile tras los avisos de seguridad sin corrección indicada a la fecha: [Ragas](https://osv.dev/vulnerability/PYSEC-2026-3046), [DiskCache](https://osv.dev/vulnerability/PYSEC-2026-2447). No se silenciaron avisos en la auditoría. El resultado del juez propio se identifica como estimación de soporte factual, no como puntuación de Ragas ni como revisión humana.
+Se utiliza Ragas 0.4.3 con `metrics.collections.Faithfulness`, Instructor asíncrono y Google GenAI. La puntuación procede del algoritmo de Ragas sobre los fragmentos citados. Se conservan las métricas de negocio como diagnóstico independiente. El extra `evals` y el target Docker `evaluation` separan sus dependencias de la API y los trabajadores. `langchain-community==0.4.1` conserva el import de `ChatVertexAI` requerido por Ragas; el lockfile fija la combinación probada.
+
+Los avisos [Ragas](https://github.com/advisories/GHSA-95ww-475f-pr4f) y [DiskCache](https://github.com/advisories/GHSA-w8v5-vhqr-4h9v) siguen sin corrección indicada al 12/10/2026. Se han revisado las rutas: no hay procesamiento multimodal ni caché en disco. Las excepciones quedan limitadas por aviso/paquete/versión en `config/evals-audit-exceptions.json`, con informe completo y tests de las restricciones. La auditoría base continúa sin excepciones. [Métrica oficial de Ragas](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/faithfulness/).
 
 ## ADR 008: entrega y trazabilidad
 

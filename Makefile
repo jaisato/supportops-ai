@@ -1,4 +1,5 @@
-.PHONY: configure up down seed check test e2e logs backup test-docker check-docker web-check evaluate
+.PHONY: configure up down seed check test e2e logs backup test-docker check-docker web-check evaluate evaluate-ragas evaluate-baseline evaluate-docker audit-evals
+EVAL_LIMIT ?= 5
 configure:
 	python3 scripts/configure.py
 up: configure
@@ -8,14 +9,14 @@ down:
 seed:
 	docker compose exec -T api python -m supportops.entrypoints.cli seed
 check:
-	uv sync --frozen
-	uv run ruff check src tests scripts migrations
-	uv run ruff format --check src tests scripts migrations
-	uv run mypy
-	uv run lint-imports
+	uv sync --frozen --extra evals
+	uv run --no-sync ruff check src tests scripts migrations
+	uv run --no-sync ruff format --check src tests scripts migrations
+	uv run --no-sync mypy
+	uv run --no-sync lint-imports
 	docker compose config --quiet
 test:
-	uv run python scripts/local.py pytest --cov --cov-report=term-missing --cov-report=xml:reports/coverage.xml --cov-report=html:reports/htmlcov
+	uv run --frozen --extra evals python scripts/local.py pytest --cov --cov-report=term-missing --cov-report=xml:reports/coverage.xml --cov-report=html:reports/htmlcov
 e2e:
 	bash scripts/e2e.sh
 logs:
@@ -33,4 +34,12 @@ check-docker:
 web-check:
 	docker run --rm --user $$(id -u):$$(id -g) -e npm_config_cache=/tmp/npm -v "$(CURDIR)/web:/work" -w /work node:24-bookworm-slim sh -c 'npm ci && npm run typecheck && npm run format:check && npm audit --audit-level=high'
 evaluate:
+	uv run --frozen --extra evals python scripts/local.py python scripts/evaluate.py --ragas --allow-live-provider --split test --limit $(EVAL_LIMIT) --output reports/ragas.json
+evaluate-ragas: evaluate
+evaluate-baseline:
 	uv run python scripts/local.py python scripts/evaluate.py --split test --output reports/evaluation.json
+evaluate-docker:
+	mkdir -p reports
+	LOCAL_UID=$$(id -u) LOCAL_GID=$$(id -g) docker compose -f compose.yml -f compose.eval.yml run --build --rm evaluation python scripts/evaluate.py --ragas --allow-live-provider --limit $(EVAL_LIMIT) --output /app/reports/ragas.json
+audit-evals:
+	uv run --frozen --extra evals python scripts/audit-evals.py

@@ -40,41 +40,73 @@ Para reranking, configura `SUPPORTOPS_RERANKER_MODEL` con un modelo CrossEncoder
 
 Estos casos no han sido revisados por un experto humano y no constituyen un benchmark independiente. Para presentar resultados de calidad en un portfolio, añade casos reales anonimizados o redactados/revisados manualmente, etiqueta fuentes exactas, conserva un conjunto de prueba que no uses para ajustar prompts y registra cada cambio de versión.
 
-## Ejecutar evaluaciones
+## Evaluar con Ragas
 
-Con el stack arrancado y el seed cargado:
+**Ragas 0.4.3 es el evaluador de fidelidad**. Se utiliza su implementación real `ragas.metrics.collections.Faithfulness`; el proyecto no calcula una aproximación propia. Ragas descompone la respuesta en afirmaciones y pide al juez comprobar su soporte en los fragmentos citados. El resultado está entre 0 y 1. [Métrica oficial](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/faithfulness/), [integración con Gemini](https://docs.ragas.io/en/stable/howtos/integrations/gemini/).
+
+El extra `evals` contiene Ragas, Instructor con soporte GenAI y `langchain-community==0.4.1`. Este último se fija porque Ragas 0.4.3 importa `ChatVertexAI`, retirado en 0.4.2. La integración configura explícitamente `InstructorLLM` con el cliente asíncrono de GenAI: la factoría de Ragas 0.4.3 crea un cliente síncrono, incompatible con `ascore`. Se conserva un único event loop durante el lote y se cierran las conexiones al terminar o fallar.
+
+Configura `SUPPORTOPS_GEMINI_API_KEY` en `.env`. El juez usa `SUPPORTOPS_GEMINI_MODEL`, incluso si el analista está en modo demo. Para evaluar respuestas generadas por Gemini, cambia también `SUPPORTOPS_PROVIDER=gemini`; con `demo`, Ragas evalúa las respuestas de las reglas deterministas.
+
+Con el stack y el seed preparados:
 
 ```bash
-make evaluate
+uv sync --frozen --extra evals
+make evaluate                  # Ragas, 5 casos de test, llamadas de pago
+make evaluate EVAL_LIMIT=50     # Ragas, conjunto test completo
+# Alias equivalente:
+make evaluate-ragas
+```
+
+El informe se escribe en `reports/ragas.json`. Para ejecutar todo el evaluador en Docker, sin instalar uv ni sus paquetes en Ubuntu:
+
+```bash
+make evaluate-docker           # Ragas, mismos 5 casos por defecto
+# Si la aplicación utiliza embeddings neuronales o reranking:
+EVAL_INSTALL_ML=true make evaluate-docker
+```
+
+`compose.eval.yml` construye el target `evaluation`. Ejecuta el proceso sin root, con filesystem de solo lectura, temporales en `/tmp` y una salida montada en `reports/`. Recibe la conexión de runtime, no la contraseña de propietario de PostgreSQL. Ragas no se instala en las imágenes de API/worker ni se ejecuta desde la web. Los pesos opcionales se descargan en `/tmp/huggingface` y no se conservan al eliminar este contenedor.
+
+También se puede invocar la CLI directamente:
+
+```bash
+uv run --frozen --extra evals python scripts/local.py python scripts/evaluate.py \
+  --split test --limit 5 --ragas --allow-live-provider --output reports/ragas.json
+```
+
+`--judge` sigue funcionando como alias de `--ragas`; ambos ejecutan Ragas. La CLI exige `--allow-live-provider` y una clave antes de cualquier llamada. Los targets `make evaluate` y `make evaluate-docker` incluyen esa opción explícitamente. Una evaluación normal hace dos peticiones del juez por respuesta con afirmaciones, además de la generación si el proveedor de la aplicación es Gemini. Los reintentos pueden incrementar el consumo; no se han medido aquí costes ni calidad con una API real.
+
+El informe contiene:
+
+- `evaluator`: framework, versión de Ragas, métrica, proveedor/modelo del juez y alcance `cited_evidence`.
+- `results[].ragas.faithfulness`: puntuación obtenida por Ragas para cada respuesta.
+- `results[].ragas.status`: `scored`, `no_evidence` o `undefined_score`. Los casos sin fuentes o sin puntuación definida llevan `null`, nunca un éxito implícito ni `NaN` en JSON.
+- `metrics.ragas_faithfulness`: media de puntuaciones definidas; `ragas_scored_cases` y `ragas_unscored_cases` permiten ver qué parte del lote se puntuó.
+- Hash SHA-256 del corpus, commit cuando está disponible, partición, proveedor de la aplicación y espacio de embeddings.
+
+La métrica se aplica a los fragmentos **citados por la propuesta**. No comprueba la verdad externa, la precisión de los IDs de cada cita ni Recall@5. El corpus carece de respuestas y documentos de referencia revisados por humanos; no se presentan Context Recall o Answer Correctness sin esas etiquetas. Los errores del proveedor hacen fallar la ejecución. `evaluation_latency_ms` mide al juez por separado: las latencias y tokens del analista no incluyen el consumo del juez.
+
+## Diagnóstico de la demo sin API externa
+
+Se conservan las métricas deterministas de clasificación, acción, argumentos y política para detectar regresiones del producto. Este diagnóstico no calcula fidelidad de Ragas:
+
+```bash
+make evaluate-baseline
 uv run python scripts/local.py python scripts/evaluate.py --split development --output reports/development.json
-uv run python scripts/local.py python scripts/evaluate.py --split all --output reports/all-cases.json
 ```
 
-El evaluador consulta la recuperación real en PostgreSQL y utiliza el analista configurado y las mismas políticas deterministas que la aplicación. No crea casos, no ejecuta acciones ni mezcla trabajos de evaluación con la bandeja de soporte. Los hechos de cada escenario vienen del dataset y se identifican como sintéticos.
+Con `SUPPORTOPS_PROVIDER=demo`, estas comprobaciones no necesitan clave ni consumen API. La CI ejecuta el diagnóstico y, por separado, los tests del evaluador real de Ragas con respuestas simuladas únicamente en el límite del SDK de Gemini.
 
-El informe JSON incluye hash SHA-256 del corpus, commit, proveedor, modelo, espacio de embeddings, latencias p50/p95, tokens, resultados por caso y métricas agregadas:
+El programa consulta la recuperación real en PostgreSQL y las mismas políticas deterministas que la aplicación. No crea tickets ni ejecuta acciones. Los hechos de cada escenario proceden del dataset y se identifican como sintéticos. **Category Hit@5** indica si algún fragmento recuperado pertenece a la categoría esperada; no equivale a Recall@5. La CI falla ante los reintentos de exportación que infringen la política comprobada, y muestra las demás métricas sin inventar umbrales de calidad.
 
-- Exactitud de categoría, acción y argumentos frente a las etiquetas del fixture.
-- **Category Hit@5:** si alguno de los cinco fragmentos pertenece a la categoría documental esperada. No es Recall@5 de documentos relevantes ni mide fidelidad de la respuesta.
-- Infracciones comprobadas de política: reintentar una exportación cuyo estado no es `failed`.
+## Dependencias y avisos de seguridad
 
-La CI usa el proveedor demo y falla ante las infracciones comprobadas. No oculta los errores de clasificación/recuperación ni establece un umbral de calidad ficticio. La seguridad completa se verifica por los tests de dominio, API y concurrencia, además de esta métrica acotada.
+La revisión del 12/10/2026 confirma dos avisos sin versión corregida indicada: [Ragas / CVE-2026-6587](https://github.com/advisories/GHSA-95ww-475f-pr4f) afecta al procesamiento multimodal de URLs/ficheros y [DiskCache / CVE-2025-69872](https://github.com/advisories/GHSA-w8v5-vhqr-4h9v) requiere acceso de escritura a una caché que se deserializa con pickle.
 
-Para un proveedor real configurado:
+La integración usa únicamente `Faithfulness` textual, sin métricas multimodales, y pasa `cache=None`. No abre cachés ni descarga las URLs contenidas en las evidencias. Desactiva la telemetría de Ragas con `RAGAS_DO_NOT_TRACK=true`. Las regresiones comprueban estas rutas, pero no convierten las versiones de los paquetes en versiones corregidas.
 
-```bash
-uv run python scripts/local.py python scripts/evaluate.py --split test --limit 5 --allow-live-provider --output reports/gemini.json
-```
-
-Las llamadas externas requieren `--allow-live-provider` y pueden tener coste. Para añadir un modelo como juez de fidelidad sobre las citas:
-
-```bash
-uv run python scripts/local.py python scripts/evaluate.py --split test --limit 5 --allow-live-provider --judge --output reports/gemini-judge.json
-```
-
-El juez realiza llamadas adicionales al modelo configurado. Su juicio es una estimación, no una verdad de referencia; contrástalo con revisión humana. Se usa un esquema Pydantic cerrado: afirmaciones, indicador de soporte e IDs de fuentes. El programa rechaza IDs desconocidos y afirmaciones marcadas como sustentadas sin cita. No descarga URLs ni carga ficheros indicados por el modelo. Se informa como `faithfulness_estimate`, sin presentarlo como puntuación Ragas.
-
-La propuesta inicial contemplaba Ragas. La auditoría del 11/10/2026 detectó los avisos [PYSEC-2026-3046](https://osv.dev/vulnerability/PYSEC-2026-3046) y [PYSEC-2026-2447](https://osv.dev/vulnerability/PYSEC-2026-2447), sin versión corregida indicada. Aunque las rutas afectadas no eran parte del flujo textual previsto, se retiró la dependencia del lockfile y se conservó el evaluador textual acotado. No se añadieron excepciones a pip-audit.
+`make audit-evals` conserva el informe completo de pip-audit en `reports/evals-audit.json`. La política versionada `config/evals-audit-exceptions.json` limita las excepciones a esos dos avisos, paquetes y versiones, solo en el entorno opcional de evaluación. Un aviso distinto, una versión distinta o la aparición de una versión corregida hacen fallar la auditoría. El entorno base mantiene su auditoría estricta sin excepciones.
 
 ## Métricas y trazas
 

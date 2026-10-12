@@ -19,7 +19,7 @@ Alternativa rápida con uv:
 ```bash
 make check
 make test
-uv run python scripts/local.py pytest tests/integration/test_workflow.py -v
+uv run --extra evals python scripts/local.py pytest tests/integration/test_workflow.py -v
 ```
 
 El fichero `.env` local no se publica. `scripts/local.py` configura las URLs de las dependencias Docker. Si ejecutas pytest directamente sin esas URLs, las pruebas de integración se omiten; ese resultado **no sustituye** `make test` ni valida PostgreSQL.
@@ -29,6 +29,7 @@ El fichero `.env` local no se publica. `scripts/local.py` configura las URLs de 
 | Nivel | Evidencia que aporta |
 | --- | --- |
 | Dominio | Transiciones, aprobación exacta, roles, aislamiento del actor, argumentos y digest |
+| Ragas | Métrica Faithfulness real, adaptador asíncrono GenAI/Instructor con SDK simulado, puntuaciones completas/parciales/nulas, ausencia de fuentes, sin caché ni acceso a URLs y formato del informe sobre PostgreSQL |
 | Contrato del proveedor | Esquema cerrado, citas inexistentes, herramientas inválidas y recuento de uso; SDK simulado |
 | API + PostgreSQL + Redis | Cookie/CSRF, bloqueo de acceso, sesiones, límites, ingesta, búsqueda, métricas, RLS y auditoría sin edición |
 | Flujo persistido | Reinicio, checkpoint anterior a la interrupción, rechazo, intentos, leases y aprobación concurrente |
@@ -47,7 +48,9 @@ pytest-cov mide líneas y ramas de todo `src/supportops`; no elimina del denomin
 - HTML: `reports/htmlcov/index.html`.
 - XML para CI: `reports/coverage.xml`.
 - Navegador: `web/playwright-report/index.html`, capturas y trazas en `web/test-results`.
-- Evaluación: `reports/evaluation.json`.
+- Diagnóstico demo: `reports/evaluation.json`.
+- Evaluación Ragas: `reports/ragas.json` al ejecutarla con una clave real. Los tests simulados no generan un benchmark de calidad.
+- Auditoría del extra Ragas: `reports/evals-audit.json`, incluyendo los avisos excepcionados.
 - Aceptación de producción: `reports/production-smoke.json`.
 
 Una cifra alta no prueba calidad del LLM, seguridad exhaustiva ni capacidad de carga. No se han definido SLOs de carga para tráfico público; los tiempos de demo se miden con reglas locales y corpus pequeño.
@@ -56,10 +59,12 @@ Una cifra alta no prueba calidad del LLM, seguridad exhaustiva ni capacidad de c
 
 `ci.yml` se ejecuta en push y pull request. Sus jobs:
 
-1. **quality:** entorno uv bloqueado, Ruff, formato, mypy, límites de importación, pip-audit; Node 24, TypeScript, Prettier y npm audit.
-2. **integration:** construye el stack, carga datos, ejecuta pytest con cobertura mínima, Playwright, evaluación de 50 casos y la prueba aislada de producción. Publica los informes como artefactos durante 14 días y recoge logs al fallar.
+1. **quality:** entorno uv bloqueado, Ruff, formato, mypy, límites de importación, pip-audit estricto del entorno base y auditoría del extra `evals` con excepciones versionadas; Node 24, TypeScript, Prettier y npm audit.
+2. **integration:** construye el stack, carga datos, ejecuta pytest con cobertura mínima, Playwright, diagnóstico demo de 50 casos, construcción de la imagen Ragas y la prueba aislada de producción. Publica los informes como artefactos durante 14 días y recoge logs al fallar.
 
 `images.yml` publica imágenes privadas en GHCR solo después de encontrar una CI satisfactoria para el mismo SHA. Incluye provenance y SBOM. La imagen API opcional con ML usa sufijo `-ml`. `deploy.yml` exige un SHA completo y una publicación satisfactoria; usa el environment `production`, acceso SSH preconfigurado y comprobación estricta de la clave del host. Ambos son manuales para separar validar, publicar y desplegar.
+
+Los tests usan el paquete Ragas instalado y su algoritmo real; solo se simula la llamada externa a Gemini. No necesitan secretos de proveedor en CI. `make audit-evals` falla ante avisos no contemplados o corregibles; las dos excepciones revisadas se describen en [IA y evaluación](ia-y-evaluacion.md).
 
 Las acciones se fijan por commit y Dependabot propone actualizaciones semanales de uv, npm, Docker y Actions. Eso no implica que una actualización pueda aceptarse sin volver a ejecutar la suite. Los contenedores base se actualizan dentro de sus tags de versión; para reconstrucción binaria estricta, conserva los digests de las imágenes publicadas.
 

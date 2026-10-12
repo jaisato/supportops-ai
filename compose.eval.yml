@@ -1,0 +1,27 @@
+services:
+  evaluation:
+    build:
+      context: .
+      target: evaluation
+      args: {INSTALL_ML: "${EVAL_INSTALL_ML:-false}"}
+    image: supportops-evaluation:local
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    environment:
+      SUPPORTOPS_ENVIRONMENT: development
+      SUPPORTOPS_PROVIDER: ${SUPPORTOPS_PROVIDER:-demo}
+      SUPPORTOPS_GEMINI_API_KEY: ${SUPPORTOPS_GEMINI_API_KEY:-}
+      SUPPORTOPS_GEMINI_MODEL: ${SUPPORTOPS_GEMINI_MODEL:-gemini-3.8-flash}
+      SUPPORTOPS_EMBEDDING_BACKEND: ${SUPPORTOPS_EMBEDDING_BACKEND:-hash}
+      SUPPORTOPS_EMBEDDING_MODEL: ${SUPPORTOPS_EMBEDDING_MODEL:-intfloat/multilingual-e5-small}
+      SUPPORTOPS_RERANKER_MODEL: ${SUPPORTOPS_RERANKER_MODEL:-}
+      SUPPORTOPS_DATABASE_URL: postgresql+psycopg://supportops_app:${APP_DB_PASSWORD}@postgres:5432/supportops
+      SUPPORTOPS_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      RAGAS_DO_NOT_TRACK: "true"
+    volumes: [./reports:/app/reports]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]

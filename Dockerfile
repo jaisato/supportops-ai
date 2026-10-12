@@ -11,14 +11,25 @@ RUN if [ "$INSTALL_ML" = true ]; then uv sync --frozen --no-dev --no-editable --
 ENV PATH="/app/.venv/bin:$PATH"
 
 FROM builder AS test
-RUN uv sync --frozen --group dev && useradd --uid 10001 --create-home app
+RUN uv sync --frozen --group dev --extra evals && useradd --uid 10001 --create-home app
 COPY migrations ./migrations
 COPY alembic.ini ./
 COPY data ./data
 COPY tests ./tests
 COPY scripts ./scripts
+COPY config ./config
+ENV RAGAS_DO_NOT_TRACK=true
 USER app
 CMD ["pytest", "--cov", "--cov-report=term-missing", "--cov-report=xml:/app/reports/coverage.xml", "--cov-report=html:/app/reports/htmlcov"]
+
+FROM builder AS evaluation
+RUN if [ "$INSTALL_ML" = true ]; then uv sync --frozen --no-dev --no-editable --extra evals --extra ml; else uv sync --frozen --no-dev --no-editable --extra evals; fi
+RUN useradd --uid 10001 --create-home app
+COPY data ./data
+COPY scripts/evaluate.py ./scripts/evaluate.py
+ENV RAGAS_DO_NOT_TRACK=true HOME=/tmp HF_HOME=/tmp/huggingface
+USER app
+CMD ["python", "scripts/evaluate.py", "--ragas", "--allow-live-provider", "--limit", "5", "--output", "/app/reports/ragas.json"]
 
 FROM python:3.12-slim-bookworm AS base
 RUN useradd --uid 10001 --create-home app && install -d -o app -g app /home/app/.cache /home/app/.cache/huggingface

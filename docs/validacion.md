@@ -1,10 +1,11 @@
 # Evidencia de validación
 
-Validación de la implementación realizada el 11 de octubre de 2026 en Ubuntu 24.04 WSL2 con Docker Engine nativo. Esta página describe comprobaciones ejecutadas, no una certificación de producción.
+Validación inicial realizada el 11 de octubre de 2026 en Ubuntu 24.04 WSL2 con Docker Engine nativo. La suite Python, la arquitectura y la integración de Ragas se volvieron a comprobar el 12 de octubre. Las pruebas de embeddings con pesos reales corresponden a la entrega inicial. Esta página describe comprobaciones ejecutadas, no una certificación de producción.
 
 | Comprobación | Resultado observado |
 | --- | --- |
-| Backend y configuración de despliegue, con PostgreSQL y Redis reales | 68 tests pasados; 94,13 % de cobertura de líneas y ramas |
+| Backend, despliegue y Ragas, con PostgreSQL y Redis reales | 84 tests pasados; 94,25 % de cobertura total de líneas y ramas |
+| Ragas Faithfulness | Algoritmo real e integración GenAI/Instructor comprobados con SDK simulado; informe probado sobre recuperación PostgreSQL real |
 | Dominio | 100 % en el informe de cobertura |
 | Arquitectura | Contrato de capas de import-linter conservado; mypy estricto del núcleo sin errores |
 | Ruff | Lint y formato correctos |
@@ -14,11 +15,12 @@ Validación de la implementación realizada el 11 de octubre de 2026 en Ubuntu 2
 | Embeddings reales CPU | E5 multilingüe devuelve 384 dimensiones y ordena primero el documento pertinente en un smoke test de dos documentos |
 | Evaluación demo, 50 casos test | Categoría 100 %, acción 92 %, argumentos 98 %, Category Hit@5 87,5 %, cero infracciones de la política comprobada |
 | Auditoría Python con extra ML | Sin vulnerabilidades conocidas encontradas; paquete local y variante CPU de torch no auditables en PyPI |
+| Auditoría del extra evals (12/10) | Dos avisos únicos revisados, Ragas y DiskCache; cero avisos inesperados. Excepciones por aviso/paquete/versión documentadas |
 | Auditoría npm | Sin vulnerabilidades conocidas encontradas |
 
 Los informes regenerables están en `reports/` y en los artefactos de GitHub Actions. Las métricas demo corresponden a reglas y hashing sobre un corpus sintético con plantillas. No son una medición de Gemini, de rendimiento bajo carga ni de calidad sobre consultas reales de clientes.
 
-No se han usado claves para llamar a Gemini ni al juez externo. El adaptador se verifica mediante contratos de SDK simulados; los embeddings sí se han ejecutado con pesos reales en CPU. No se ha validado un receptor OTLP externo ni se ha conectado un SaaS comercial.
+No se han usado claves para llamar a Gemini ni al juez externo. La métrica y los adaptadores de Ragas son reales en los tests; se simula únicamente la respuesta externa de GenAI. Esas puntuaciones de fixtures no miden la calidad de Gemini. Los embeddings sí se ejecutaron con pesos reales en CPU. No se ha validado un receptor OTLP externo ni se ha conectado un SaaS comercial.
 
 Por petición del usuario, el despliegue de Hetzner queda preparado para `https://supportops-ai.jasato.com`, sin establecer ninguna conexión SSH. El destino se configura con `SUPPORTOPS_SSH_TARGET` en el entorno o en `.env.deploy`. La prueba local de HTTPS no representa un certificado público emitido para ese subdominio.
 

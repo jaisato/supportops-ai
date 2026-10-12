@@ -142,3 +142,41 @@ def authenticated(client, identities, resources):
     assert result.status_code == 200, result.text
     client.headers["x-csrf-token"] = result.json()["csrf_token"]
     return client
+
+
+@pytest.fixture
+def ragas_client_factory(monkeypatch):
+    """Real GenAI/Instructor/Ragas stack, replacing only the external SDK call."""
+    import asyncio
+    import json
+    from unittest.mock import create_autospec
+
+    from google import genai
+    from google.genai import types
+
+    def build(payloads):
+        client = genai.Client(api_key="contract-test-not-a-real-key")
+        remaining = iter(payloads)
+        client.test_loop_ids = []
+
+        async def generate(**kwargs):
+            client.test_loop_ids.append(id(asyncio.get_running_loop()))
+            return types.GenerateContentResponse(
+                candidates=[
+                    types.Candidate(
+                        content=types.Content(
+                            role="model", parts=[types.Part(text=json.dumps(next(remaining)))]
+                        ),
+                        finish_reason="STOP",
+                    )
+                ]
+            )
+
+        monkeypatch.setattr(
+            client.aio.models,
+            "generate_content",
+            create_autospec(client.aio.models.generate_content, side_effect=generate),
+        )
+        return client
+
+    return build

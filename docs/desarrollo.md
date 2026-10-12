@@ -73,10 +73,10 @@ El Compose de desarrollo no monta el código como volumen: después de editar Py
 Para un ciclo Python más rápido, instala uv siguiendo su [documentación](https://docs.astral.sh/uv/getting-started/installation/) y usa:
 
 ```bash
-uv sync --frozen
+uv sync --frozen --extra evals
 make check
 make test
-make evaluate
+make evaluate-baseline
 ```
 
 `scripts/local.py` lee `.env` como datos y adapta las URLs a los puertos localhost. No ejecuta su contenido como código shell. Los tests crean y eliminan una base de datos con nombre aleatorio, conservando los datos de la demo.

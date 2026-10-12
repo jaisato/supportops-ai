@@ -25,6 +25,14 @@ jobs:
       - run: uv run mypy
       - run: uv run lint-imports
       - run: uv run pip-audit
+      - name: Audit Ragas dependencies with reviewed version-specific exceptions
+        run: make audit-evals
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: evals-dependency-audit
+          path: reports/evals-audit.json
+          retention-days: 14
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with: {node-version: "24", cache: npm, cache-dependency-path: web/package-lock.json}
       - run: npm ci && npm run typecheck && npm run format:check && npm audit --audit-level=high
@@ -42,6 +50,8 @@ jobs:
       - run: docker compose up -d --build --wait --wait-timeout 180
       - name: Non-root runtime can persist downloaded models
         run: docker compose exec -T api python -c "from pathlib import Path; p=Path('/home/app/.cache/.ci-probe'); p.write_text('ok'); p.unlink()"
+      - name: Runtime does not include optional Ragas dependencies
+        run: docker compose exec -T api python -c "from importlib.util import find_spec; assert find_spec('ragas') is None; assert find_spec('diskcache') is None"
       - run: docker compose exec -T api python -m supportops.entrypoints.cli seed
       - name: Unit and PostgreSQL integration tests, coverage >= 85%
         run: make test
@@ -51,7 +61,11 @@ jobs:
         working-directory: web
       - run: bash scripts/e2e.sh
       - name: Baseline evaluation (no paid API)
-        run: uv run python scripts/local.py python scripts/evaluate.py --split test --output reports/evaluation.json
+        run: make evaluate-baseline
+      - name: Build and exercise the isolated Ragas image without a paid API
+        run: |
+          docker compose -f compose.yml -f compose.eval.yml build evaluation
+          docker run --rm --network none --read-only --tmpfs /tmp supportops-evaluation:local python -c "import os; from ragas.metrics.collections import Faithfulness; assert os.environ['RAGAS_DO_NOT_TRACK'] == 'true'; print(Faithfulness.__module__)"
       - name: Production topology, local TLS and actual backup/restore
         run: bash scripts/smoke-production.sh
       - name: Docker logs on failure
