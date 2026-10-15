@@ -57,7 +57,7 @@ La implementación incluye un adaptador real para **Gemini mediante `google-gena
 | Seguridad de acceso | pwdlib/Argon2, sesiones opacas, CSRF, roles y RLS |
 | Interfaz | Next.js 16, React 19, TypeScript, CSS adaptable |
 | Observabilidad | OpenTelemetry/OTLP, métricas de latencia/tokens/coste y auditoría |
-| Calidad | pytest, pytest-cov, Playwright, Ruff, mypy, import-linter, pip-audit, juez LLM opcional |
+| Calidad | pytest, pytest-cov, Playwright, Ruff, mypy, import-linter, pip-audit y Ragas Faithfulness |
 | Operación | Docker Engine, Docker Compose, Caddy, GitHub Actions, GHCR |
 
 Se eligen por su función y compatibilidad, sin afirmar que cada paquete sea el número uno en adopción. Las versiones exactas están en `uv.lock` y `web/package-lock.json`; [fuentes y decisiones](docs/decisiones.md) registra las referencias oficiales y los compromisos.
@@ -111,6 +111,19 @@ bash scripts/smoke-production.sh  # HTTPS local + backup y restauración aislado
 Para `make e2e`, ejecuta `make web-check` una vez para instalar las dependencias de Playwright. Los informes están en `reports/htmlcov/index.html`, `reports/coverage.xml` y `web/playwright-report/index.html`. [Pruebas y CI](docs/pruebas.md) explica qué comprueba cada nivel, cómo reproducir fallos y qué no acredita la cobertura.
 
 GitHub Actions ejecuta comprobaciones estáticas, auditorías de dependencias, construcción Docker, pruebas con cobertura, navegador, evaluación de demo y la topología de producción. La publicación en GHCR y el despliegue son workflows manuales separados y comprueban que existe una CI satisfactoria para el commit seleccionado.
+
+## Evaluación con Ragas
+
+El evaluador de fidelidad es **Ragas**, con la métrica textual `Faithfulness` y Gemini como juez. Configura `SUPPORTOPS_GEMINI_API_KEY` en `.env` y ejecuta:
+
+```bash
+make evaluate                # 5 casos, requiere clave y consume API
+make evaluate EVAL_LIMIT=50  # Conjunto test completo
+make evaluate-docker        # Alternativa completamente en Docker
+make evaluate-baseline      # Diagnóstico sin API con el proveedor demo
+```
+
+Los resultados de Ragas se guardan en `reports/ragas.json`, con versión, modelo, puntuaciones individuales, media y casos sin puntuación. [IA y evaluación](docs/ia-y-evaluacion.md) explica la interpretación, el entorno opcional `evals` y las dos excepciones de auditoría acotadas a rutas que no utiliza el evaluador.
 
 ## Producción: Hetzner, Ubuntu 24.04, supportops-ai.jasato.com
 

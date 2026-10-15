@@ -25,7 +25,11 @@ dependencies = [
 
 [project.optional-dependencies]
 ml = ["sentence-transformers>=5,<6", "torch>=2.6,<3"]
-evals = []
+evals = [
+    "instructor[google-genai]>=1.17,<2",
+    "langchain-community==0.4.1",
+    "ragas==0.4.3",
+]
 
 [dependency-groups]
 dev = ["pytest>=8,<10", "pytest-cov>=6,<8", "ruff>=0.11,<1", "mypy>=1.15,<2", "import-linter>=2,<3", "types-redis>=4,<5", "pip-audit>=2.8,<3"]
