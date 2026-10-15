@@ -8,6 +8,7 @@ make seed
 make test-docker
 make check-docker
 make web-check
+make test-ml
 make e2e
 bash scripts/smoke-production.sh
 ```
@@ -38,6 +39,8 @@ El fichero `.env` local no se publica. `scripts/local.py` configura las URLs de 
 | Navegador | Login, crear/investigar/aprobar, rechazo, búsqueda de fuentes y pantalla móvil |
 | Operación | Topología de producción independiente, HTTPS con CA local, dump y restauración que revierte un cambio conocido |
 | Configuración SSH | Prioridad de argumentos/entorno/fichero, lectura sin ejecutar expresiones y validación `--check` sin invocar SSH ni SCP |
+| ML opcional | Sentence Transformers y PyTorch CPU reales, embeddings normalizados de 384 dimensiones y reranking con pesos aleatorios locales, sin acceso a red |
+| Caché de modelos | Tres volúmenes nuevos y cuatro contenedores concurrentes por volumen: inicialización y escritura como UID 10001 |
 
 La fixture de integración crea una base `supportops_test_<aleatorio>`, aplica migraciones y checkpoints y usa el rol de runtime. Al terminar elimina **solo esa base**, nunca la base `supportops` con tus datos. Redis usa la base 15 para los tests. No ejecutes esta suite con URLs de producción.
 
@@ -61,6 +64,9 @@ Una cifra alta no prueba calidad del LLM, seguridad exhaustiva ni capacidad de c
 
 1. **quality:** entorno uv bloqueado, Ruff, formato, mypy, límites de importación, pip-audit estricto del entorno base y auditoría del extra `evals` con excepciones versionadas; Node 24, TypeScript, Prettier y npm audit.
 2. **integration:** construye el stack, carga datos, ejecuta pytest con cobertura mínima, Playwright, diagnóstico demo de 50 casos, construcción de la imagen Ragas y la prueba aislada de producción. Publica los informes como artefactos durante 14 días y recoge logs al fallar.
+3. **optional-ml:** usa las mismas acciones de Buildx y construcción que producción, con `push: false`, para construir el extra `ml`. Ejecuta `scripts/smoke-ml.py` con red deshabilitada, filesystem de solo lectura y sin privilegios. Los modelos pequeños se generan dentro de `/tmp`; el resultado verifica compatibilidad de APIs, no calidad de búsqueda ni de Gemini.
+
+`make test-ml` reproduce el tercer job en Docker. `python3 scripts/smoke-model-cache.py supportops-api:local` reproduce la regresión de concurrencia tras construir la imagen API. Solo elimina los contenedores y volúmenes temporales que crea. El directorio de caché de la imagen queda vacío y pertenece al usuario de runtime; Hugging Face crea sus subdirectorios al usarlos. Así se evita que Docker intente copiar simultáneamente el mismo subdirectorio a un volumen nuevo.
 
 `images.yml` publica imágenes privadas en GHCR solo después de encontrar una CI satisfactoria para el mismo SHA. Incluye provenance y SBOM. La imagen API opcional con ML usa sufijo `-ml`. `deploy.yml` exige un SHA completo y una publicación satisfactoria; usa el environment `production`, acceso SSH preconfigurado y comprobación estricta de la clave del host. Ambos son manuales para separar validar, publicar y desplegar.
 

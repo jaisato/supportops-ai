@@ -6,12 +6,24 @@ updates:
   - package-ecosystem: npm
     directory: /web
     schedule: {interval: weekly}
+    ignore:
+      # @types/node sigue al Node de web/Dockerfile (24); sus mayores se suben con él.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}
   - package-ecosystem: docker
     directory: /
     schedule: {interval: weekly}
+    ignore:
+      # Python 3.14 deja `migrate` sin el paquete (PR #3); la versión de Python se sube a mano.
+      - dependency-name: python
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
   - package-ecosystem: docker
     directory: /web
     schedule: {interval: weekly}
+    ignore:
+      # Mantener Node 24; la siguiente LTS se migra manualmente junto con @types/node.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
