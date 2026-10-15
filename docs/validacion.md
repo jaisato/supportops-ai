@@ -2,6 +2,10 @@
 
 Validación inicial realizada el 11 de octubre de 2026 en Ubuntu 24.04 WSL2 con Docker Engine nativo. La suite Python, la arquitectura y la integración de Ragas se volvieron a comprobar el 12 de octubre. Las pruebas de embeddings con pesos reales corresponden a la entrega inicial. Esta página describe comprobaciones ejecutadas, no una certificación de producción.
 
+El 15 de octubre se volvió a validar localmente la combinación de las actualizaciones de Dependabot con Ragas: 84 tests y 94,25 % de cobertura, mypy 2.4.0, typecheck y build Docker con TypeScript 7.0.2. Sentence Transformers 6.1.0 pasó el smoke de los adaptadores reales con modelos pequeños de pesos aleatorios, sin red. Es una comprobación de compatibilidad; la prueba de calidad limitada de E5 de la tabla sigue correspondiendo al 11 de octubre.
+
+La revisión encontró una carrera al inicializar el volumen compartido de modelos, visible en la [CI del merge de Ragas](https://github.com/jaisato/supportops-ai/actions/runs/38691882970). La imagen ahora contiene el directorio de caché vacío y con propietario UID 10001. La regresión local comprobó tres volúmenes nuevos con cuatro contenedores simultáneos por volumen. Esta prueba y el extra `ml` tienen comprobaciones permanentes en CI, descritas en [Pruebas](pruebas.md).
+
 | Comprobación | Resultado observado |
 | --- | --- |
 | Backend, despliegue y Ragas, con PostgreSQL y Redis reales | 84 tests pasados; 94,25 % de cobertura total de líneas y ramas |
