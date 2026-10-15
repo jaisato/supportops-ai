@@ -46,6 +46,8 @@ Estos casos no han sido revisados por un experto humano y no constituyen un benc
 
 El extra `evals` contiene Ragas, Instructor con soporte GenAI y `langchain-community==0.4.1`. Este último se fija porque Ragas 0.4.3 importa `ChatVertexAI`, retirado en 0.4.2. La integración configura explícitamente `InstructorLLM` con el cliente asíncrono de GenAI: la factoría de Ragas 0.4.3 crea un cliente síncrono, incompatible con `ascore`. Se conserva un único event loop durante el lote y se cierran las conexiones al terminar o fallar.
 
+Dependabot excluye únicamente `langchain-community==0.4.2`: se reprodujo su incompatibilidad en un entorno aislado, donde importar `ragas.metrics.collections.Faithfulness` falla con `ModuleNotFoundError: langchain_community.chat_models.vertexai`. Al migrar Ragas hay que revisar esta exclusión y ejecutar de nuevo los tests de contrato; no se desactiva el seguimiento de otras versiones ni la auditoría de seguridad.
+
 Configura `SUPPORTOPS_GEMINI_API_KEY` en `.env`. El juez usa `SUPPORTOPS_GEMINI_MODEL`, incluso si el analista está en modo demo. Para evaluar respuestas generadas por Gemini, cambia también `SUPPORTOPS_PROVIDER=gemini`; con `demo`, Ragas evalúa las respuestas de las reglas deterministas.
 
 Con el stack y el seed preparados:
