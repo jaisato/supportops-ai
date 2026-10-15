@@ -27,7 +27,7 @@ jobs:
       - run: uv run pip-audit
       - name: Audit Ragas dependencies with reviewed version-specific exceptions
         run: make audit-evals
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: evals-dependency-audit
@@ -48,6 +48,8 @@ jobs:
       - run: uv sync --frozen
       - run: python3 scripts/configure.py
       - run: docker compose up -d --build --wait --wait-timeout 180
+      - name: Concurrent initialization of fresh model-cache volumes
+        run: python3 scripts/smoke-model-cache.py supportops-api:local
       - name: Non-root runtime can persist downloaded models
         run: docker compose exec -T api python -c "from pathlib import Path; p=Path('/home/app/.cache/.ci-probe'); p.write_text('ok'); p.unlink()"
       - name: Runtime does not include optional Ragas dependencies
@@ -82,3 +84,26 @@ jobs:
           retention-days: 14
       - run: docker compose down
         if: always()
+
+  optional-ml:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build optional CPU runtime with the production build actions
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: base
+          build-args: INSTALL_ML=true
+          load: true
+          push: false
+          tags: supportops-ml:ci
+      - name: Exercise real embedding and reranking adapters without network access
+        run: |
+          docker run --rm --network none --read-only --tmpfs /tmp \
+            --cap-drop ALL --security-opt no-new-privileges:true \
+            -e HF_HOME=/tmp/huggingface -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 \
+            --mount type=bind,src="$PWD/scripts/smoke-ml.py",dst=/smoke-ml.py,readonly \
+            supportops-ml:ci python /smoke-ml.py
