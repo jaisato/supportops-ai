@@ -33,7 +33,7 @@ jobs:
           name: evals-dependency-audit
           path: reports/evals-audit.json
           retention-days: 14
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: {node-version: "24", cache: npm, cache-dependency-path: web/package-lock.json}
       - run: npm ci && npm run typecheck && npm run format:check && npm audit --audit-level=high
         working-directory: web
@@ -55,7 +55,7 @@ jobs:
       - run: docker compose exec -T api python -m supportops.entrypoints.cli seed
       - name: Unit and PostgreSQL integration tests, coverage >= 85%
         run: make test
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: {node-version: "24", cache: npm, cache-dependency-path: web/package-lock.json}
       - run: npm ci
         working-directory: web
