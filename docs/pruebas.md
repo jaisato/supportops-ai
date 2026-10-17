@@ -25,6 +25,8 @@ uv run --extra evals python scripts/local.py pytest tests/integration/test_workf
 
 El fichero `.env` local no se publica. `scripts/local.py` configura las URLs de las dependencias Docker. Si ejecutas pytest directamente sin esas URLs, las pruebas de integración se omiten; ese resultado **no sustituye** `make test` ni valida PostgreSQL.
 
+Cuando el comando es pytest, el lanzador elimina la configuración de proveedor heredada del shell y de `.env`, fuerza demo/hashing, desactiva reranking y telemetría y excluye la clave de Gemini. Así `make test` conserva sus contratos deterministas aunque la aplicación local tenga IA real configurada. Las evaluaciones explícitas conservan el proveedor y los modelos de `.env`. El contenedor de `make test-docker` solo recibe las conexiones de pruebas.
+
 ## Niveles y riesgos que comprueban
 
 | Nivel | Evidencia que aporta |
@@ -60,7 +62,9 @@ Una cifra alta no prueba calidad del LLM, seguridad exhaustiva ni capacidad de c
 
 ## GitHub Actions
 
-`ci.yml` se ejecuta en push y pull request. Sus jobs:
+`ci.yml` se ejecuta en pull request, al hacer push a `codex/initial-implementation` y mediante `workflow_dispatch`. En una PR se ejecuta `quality`; `integration` y `optional-ml` se omiten para reducir el coste. Estos dos jobs se ejecutan en la rama predeterminada y en lanzamientos manuales. Una PR verde por sí sola acredita las comprobaciones rápidas; consulta una ejecución completa o reproduce la integración local antes de fusionar cambios que la afecten.
+
+Sus jobs:
 
 1. **quality:** entorno uv bloqueado, Ruff, formato, mypy, límites de importación, pip-audit estricto del entorno base y auditoría del extra `evals` con excepciones versionadas; Node 24, TypeScript, Prettier y npm audit.
 2. **integration:** construye el stack, carga datos, ejecuta pytest con cobertura mínima, Playwright, diagnóstico demo de 50 casos, construcción de la imagen Ragas y la prueba aislada de producción. Publica los informes como artefactos durante 14 días y recoge logs al fallar.
@@ -72,7 +76,7 @@ Una cifra alta no prueba calidad del LLM, seguridad exhaustiva ni capacidad de c
 
 Los tests usan el paquete Ragas instalado y su algoritmo real; solo se simula la llamada externa a Gemini. No necesitan secretos de proveedor en CI. `make audit-evals` falla ante avisos no contemplados o corregibles; las dos excepciones revisadas se describen en [IA y evaluación](ia-y-evaluacion.md).
 
-Las acciones se fijan por commit y Dependabot propone actualizaciones semanales de uv, npm, Docker y Actions. Eso no implica que una actualización pueda aceptarse sin volver a ejecutar la suite. Los contenedores base se actualizan dentro de sus tags de versión; para reconstrucción binaria estricta, conserva los digests de las imágenes publicadas.
+Las acciones se fijan por commit y Dependabot propone actualizaciones mensuales de uv, npm, Docker y Actions. Eso no implica que una actualización pueda aceptarse sin volver a ejecutar la suite. Los contenedores base se actualizan dentro de sus tags de versión; para reconstrucción binaria estricta, conserva los digests de las imágenes publicadas.
 
 ## Diagnosticar un fallo de navegador
 

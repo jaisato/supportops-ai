@@ -120,6 +120,7 @@ El evaluador de fidelidad es **Ragas**, con la métrica textual `Faithfulness` y
 make evaluate                # 5 casos, requiere clave y consume API
 make evaluate EVAL_LIMIT=50  # Conjunto test completo
 make evaluate-docker        # Alternativa completamente en Docker
+EVAL_INSTALL_ML=true make evaluate-docker  # Si activas embeddings neuronales o reranking
 make evaluate-baseline      # Diagnóstico sin API con el proveedor demo
 ```
 
@@ -136,6 +137,7 @@ Los resultados de Ragas se guardan en `reports/ragas.json`, con versión, modelo
 - [Montaje y trabajo diario en WSL2](docs/desarrollo.md)
 - [DDD, arquitectura hexagonal y seguridad](docs/arquitectura.md)
 - [IA, evaluaciones y límites del corpus](docs/ia-y-evaluacion.md)
+- [Prueba local paso a paso con Gemini, reranking y Ragas](docs/prueba-local-ragas.md)
 - [Tests, cobertura y GitHub Actions](docs/pruebas.md)
 - [Producción, copias, restauración y operación](docs/produccion.md)
 - [Decisiones técnicas y documentación oficial](docs/decisiones.md)

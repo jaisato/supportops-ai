@@ -140,6 +140,7 @@ def main(argv=None):
             if config.provider == "gemini"
             else "deterministic-rules-v1",
             "embedding_space": app.embedder.space,
+            "reranker_model": config.reranker_model or None,
             "scope": "Synthetic template fixtures; no human-reviewed gold standard; no action execution. Category Hit@5 is not document Recall@5. Demo results do not measure LLM quality.",
             "metrics": {
                 "category_accuracy": statistics.mean(r["category_correct"] for r in rows),
