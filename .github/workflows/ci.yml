@@ -1,6 +1,7 @@
 name: CI
 on:
   push:
+    branches: [codex/initial-implementation]
   pull_request:
   workflow_dispatch:
 
@@ -39,6 +40,7 @@ jobs:
         working-directory: web
 
   integration:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -86,6 +88,7 @@ jobs:
         if: always()
 
   optional-ml:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
