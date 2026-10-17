@@ -1,5 +1,7 @@
 # IA, corpus y evaluación
 
+Para reproducir el recorrido completo con Docker, Gemini, embeddings, reranking y lectura de resultados, sigue [Prueba local y evaluación con Ragas](prueba-local-ragas.md).
+
 ## Activar Gemini
 
 En `.env`, establece `SUPPORTOPS_PROVIDER=gemini`, configura `SUPPORTOPS_GEMINI_API_KEY` y selecciona `SUPPORTOPS_GEMINI_MODEL`. El ejemplo usa `gemini-3.8-flash`, identificado como estable en la [documentación oficial consultada](https://ai.google.dev/gemini-api/docs/models). Una versión de modelo es configurable y debe reevaluarse al cambiarla.
@@ -28,7 +30,15 @@ docker compose exec -T api python -m supportops.entrypoints.cli seed
 
 El extra `ml` instala PyTorch desde su índice CPU explícito. No requiere CUDA. Los pesos se descargan de Hugging Face en el primer arranque y se conservan en `model_cache`. E5 produce vectores normalizados de 384 dimensiones; la implementación usa `query:` para consultas y `passage:` para documentos según la [ficha del modelo](https://huggingface.co/intfloat/multilingual-e5-small). Un modelo de dimensión diferente se rechaza al cargarlo.
 
-Para reranking, configura `SUPPORTOPS_RERANKER_MODEL` con un modelo CrossEncoder compatible, por ejemplo `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`, y reconstruye con el mismo override. El reranker añade memoria, descarga y latencia. La CI básica no descarga sus pesos ni acredita su calidad en español.
+Para reranking, configura en `.env`:
+
+```dotenv
+SUPPORTOPS_RERANKER_MODEL=cross-encoder/mmarco-mMiniLMv2-L12-H384-v1
+```
+
+Este [CrossEncoder multilingüe de Sentence Transformers](https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1) puntúa pares de consulta/fragmento. El adaptador lo ejecuta en CPU y reordena los diez candidatos recuperados antes de seleccionar cinco. Reconstruye con `compose.ai.yml`, incluso si mantienes los embeddings por hashing: el reranker también necesita el extra `ml`. Cambiar solo el reranker no requiere reindexar; cambiar el modelo de embeddings sí.
+
+El reranker añade memoria, descarga y latencia. La CI básica no descarga sus pesos ni acredita su calidad en español. El ejemplo mantiene el campo vacío por defecto para que la demo sin extras siga arrancando.
 
 **Reindexación:** no mezcles embeddings de modelos distintos. La columna `space` identifica el vectorizador y las búsquedas filtran por ese valor. En desarrollo, `make seed` reindexa las fuentes ficticias; en producción, vuelve a ingerir tus fuentes explícitamente. Un cambio de modelo no reindexa automáticamente la base.
 
@@ -68,6 +78,8 @@ make evaluate-docker           # Ragas, mismos 5 casos por defecto
 EVAL_INSTALL_ML=true make evaluate-docker
 ```
 
+Con embeddings neuronales o reranking, la alternativa con uv debe incluir ambos extras en la misma invocación: `uv run --frozen --extra evals --extra ml python scripts/local.py python scripts/evaluate.py --ragas --allow-live-provider --limit 5 --output reports/ragas.json`. Los targets `make evaluate`/`make evaluate-ragas` solo solicitan `evals`; usa la variante Docker anterior o esta invocación explícita para conservar `ml`.
+
 `compose.eval.yml` construye el target `evaluation`. Ejecuta el proceso sin root, con filesystem de solo lectura, temporales en `/tmp` y una salida montada en `reports/`. Recibe la conexión de runtime, no la contraseña de propietario de PostgreSQL. Ragas no se instala en las imágenes de API/worker ni se ejecuta desde la web. Los pesos opcionales se descargan en `/tmp/huggingface` y no se conservan al eliminar este contenedor.
 
 También se puede invocar la CLI directamente:
@@ -85,7 +97,7 @@ El informe contiene:
 - `results[].ragas.faithfulness`: puntuación obtenida por Ragas para cada respuesta.
 - `results[].ragas.status`: `scored`, `no_evidence` o `undefined_score`. Los casos sin fuentes o sin puntuación definida llevan `null`, nunca un éxito implícito ni `NaN` en JSON.
 - `metrics.ragas_faithfulness`: media de puntuaciones definidas; `ragas_scored_cases` y `ragas_unscored_cases` permiten ver qué parte del lote se puntuó.
-- Hash SHA-256 del corpus, commit cuando está disponible, partición, proveedor de la aplicación y espacio de embeddings.
+- Hash SHA-256 del corpus, commit cuando está disponible, partición, proveedor de la aplicación, espacio de embeddings y `reranker_model` (`null` si está desactivado).
 
 La métrica se aplica a los fragmentos **citados por la propuesta**. No comprueba la verdad externa, la precisión de los IDs de cada cita ni Recall@5. El corpus carece de respuestas y documentos de referencia revisados por humanos; no se presentan Context Recall o Answer Correctness sin esas etiquetas. Los errores del proveedor hacen fallar la ejecución. `evaluation_latency_ms` mide al juez por separado: las latencias y tokens del analista no incluyen el consumo del juez.
 
@@ -99,6 +111,8 @@ uv run python scripts/local.py python scripts/evaluate.py --split development --
 ```
 
 Con `SUPPORTOPS_PROVIDER=demo`, estas comprobaciones no necesitan clave ni consumen API. La CI ejecuta el diagnóstico y, por separado, los tests del evaluador real de Ragas con respuestas simuladas únicamente en el límite del SDK de Gemini.
+
+Estos comandos básicos no solicitan el extra `ml`. Con reranking o embeddings neuronales activados, utiliza el diagnóstico en Docker descrito en el paso 6 de [la guía local](prueba-local-ragas.md), que instala ML y fuerza el proveedor demo solo para esa ejecución.
 
 El programa consulta la recuperación real en PostgreSQL y las mismas políticas deterministas que la aplicación. No crea tickets ni ejecuta acciones. Los hechos de cada escenario proceden del dataset y se identifican como sintéticos. **Category Hit@5** indica si algún fragmento recuperado pertenece a la categoría esperada; no equivale a Recall@5. La CI falla ante los reintentos de exportación que infringen la política comprobada, y muestra las demás métricas sin inventar umbrales de calidad.
 
