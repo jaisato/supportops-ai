@@ -26,7 +26,7 @@ FROM builder AS evaluation
 RUN if [ "$INSTALL_ML" = true ]; then uv sync --frozen --no-dev --no-editable --extra evals --extra ml; else uv sync --frozen --no-dev --no-editable --extra evals; fi
 RUN useradd --uid 10001 --create-home app
 COPY data ./data
-COPY scripts/evaluate.py ./scripts/evaluate.py
+COPY scripts/evaluate.py scripts/evaluate-resolution.py ./scripts/
 ENV RAGAS_DO_NOT_TRACK=true HOME=/tmp HF_HOME=/tmp/huggingface
 USER app
 CMD ["python", "scripts/evaluate.py", "--ragas", "--allow-live-provider", "--limit", "5", "--output", "/app/reports/ragas.json"]

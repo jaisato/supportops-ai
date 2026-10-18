@@ -18,6 +18,7 @@ class TenantRow(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identity)
     name: Mapped[str] = mapped_column(String(200))
     plan: Mapped[str] = mapped_column(String(40), default="Pro")
+    resolution_policy: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
 
 
 class UserRow(Base):
@@ -51,6 +52,13 @@ class TicketRow(TenantMixin, Base):
     approved_by: Mapped[str | None] = mapped_column(String(36))
     revision: Mapped[int] = mapped_column(Integer, default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    requester_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    assigned_to: Mapped[str | None] = mapped_column(String(36), index=True)
+    team: Mapped[str] = mapped_column(String(30), default="support")
+    priority: Mapped[str] = mapped_column(String(20), default="normal")
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cycle: Mapped[int] = mapped_column(Integer, default=1)
+    investigation: Mapped[list[dict[str, str]]] = mapped_column(JSONB, default=list)
 
 
 class DocumentRow(TenantMixin, Base):
@@ -78,6 +86,41 @@ class ExportRow(TenantMixin, Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identity)
     status: Mapped[str] = mapped_column(String(30), default="failed")
     executions: Mapped[int] = mapped_column(Integer, default=0)
+    owner_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    title: Mapped[str] = mapped_column(String(200), default="Informe de actividad")
+    records: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB,
+        default=lambda: [
+            {"fecha": "2026-01-01", "concepto": "Suscripción de ejemplo", "importe": "29.00"},
+            {"fecha": "2026-01-02", "concepto": "Consumo de ejemplo", "importe": "12.50"},
+        ],
+    )
+    error_code: Mapped[str | None] = mapped_column(String(50), default="E-104")
+    artifact: Mapped[str | None] = mapped_column(Text)
+    artifact_sha256: Mapped[str | None] = mapped_column(String(64))
+    delivery_status: Mapped[str] = mapped_column(String(20), default="failed")
+    delivery_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    delivery_receipt: Mapped[str | None] = mapped_column(String(64))
+
+
+class MessageRow(TenantMixin, Base):
+    __tablename__ = "case_messages"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=identity)
+    ticket_id: Mapped[str] = mapped_column(ForeignKey("tickets.id"), index=True)
+    author_id: Mapped[str] = mapped_column(String(36))
+    visibility: Mapped[str] = mapped_column(String(20))
+    body: Mapped[str] = mapped_column(Text)
+    idempotency_key: Mapped[str] = mapped_column(String(200), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class WebhookReceiptRow(TenantMixin, Base):
+    __tablename__ = "webhook_receipts"
+    key: Mapped[str] = mapped_column(String(200), primary_key=True)
+    payload_sha256: Mapped[str] = mapped_column(String(64))
+    receipt: Mapped[str] = mapped_column(String(64))
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class OperationRow(TenantMixin, Base):
@@ -86,6 +129,7 @@ class OperationRow(TenantMixin, Base):
     ticket_id: Mapped[str] = mapped_column(ForeignKey("tickets.id"))
     action: Mapped[str] = mapped_column(String(50))
     result: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class AuditRow(TenantMixin, Base):

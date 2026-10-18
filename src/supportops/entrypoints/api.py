@@ -14,10 +14,11 @@ from pypdf import PdfReader
 from redis.exceptions import RedisError
 from sqlalchemy import func, select, text
 
-from supportops.domain.model import DomainError, Forbidden, Principal, utcnow
+from supportops.domain.cases import ResolutionPolicy
+from supportops.domain.model import Action, DomainError, Forbidden, Principal, Role, utcnow
 from supportops.infrastructure.auth import Auth, csrf_token
 from supportops.infrastructure.container import Container, container
-from supportops.infrastructure.models import AuditRow, ExportRow, JobRow, MetricRow, TicketRow
+from supportops.infrastructure.models import AuditRow, JobRow, MetricRow, TicketRow
 from supportops.infrastructure.telemetry import configure
 
 COOKIE = "supportops_session"
@@ -47,6 +48,38 @@ class DocumentInput(BaseModel):
 
 class SearchInput(BaseModel):
     query: str = Field(min_length=1, max_length=1000)
+
+
+class MessageInput(BaseModel):
+    body: str = Field(min_length=1, max_length=12000)
+    visibility: Literal["public", "internal"] = "public"
+    idempotency_key: UUID
+
+
+class AssignmentInput(BaseModel):
+    assignee: UUID
+    team: Literal["support", "operations", "engineering"] = "support"
+    priority: Literal["low", "normal", "high"] = "normal"
+
+
+class RevisionInput(BaseModel):
+    digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+    answer: str = Field(min_length=1, max_length=12000)
+    action: Action
+
+
+class ExportInput(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+
+
+class PolicyInput(BaseModel):
+    max_export_rows: int = Field(ge=1, le=10000)
+    operator_retries: int = Field(ge=0, le=3)
+    webhook_enabled: bool
+
+
+class RoleInput(BaseModel):
+    role: Role
 
 
 def serialize_ticket(ticket):
@@ -185,7 +218,18 @@ def create_app(dependencies: Container | None = None) -> FastAPI:
     @app.get("/api/tickets")
     def tickets(principal: Principal = Depends(actor), resources: Container = Depends(deps)):
         with resources.db(principal.tenant_id) as work:
-            return [serialize_ticket(t) for t in work.tickets.list()]
+            results = []
+            for t in work.tickets.list(
+                requester_id=principal.id if principal.role == Role.CUSTOMER else None
+            ):
+                if principal.role == Role.CUSTOMER and t.requester_id != principal.id:
+                    continue
+                data = serialize_ticket(t)
+                if principal.role == Role.CUSTOMER:
+                    for key in ("proposal", "proposal_digest", "investigation", "approved_by"):
+                        data.pop(key, None)
+                results.append(data)
+            return results
 
     @app.post("/api/tickets", status_code=201)
     def create_ticket(
@@ -193,18 +237,19 @@ def create_app(dependencies: Container | None = None) -> FastAPI:
         principal: Principal = Depends(actor),
         resources: Container = Depends(deps),
     ):
-        return serialize_ticket(
-            resources.support.create(
-                principal, data.subject, data.body, str(data.export_id) if data.export_id else None
-            )
+        created = resources.support.create(
+            principal, data.subject, data.body, str(data.export_id) if data.export_id else None
         )
+        return resources.cases.detail(principal, created.id)
 
     @app.get("/api/tickets/{ticket_id}")
     def ticket(
         ticket_id: UUID, principal: Principal = Depends(actor), resources: Container = Depends(deps)
     ):
         with resources.db(principal.tenant_id) as work:
-            result = serialize_ticket(work.tickets.get(str(ticket_id)))
+            result = resources.cases.detail(principal, str(ticket_id))
+            if principal.role == Role.CUSTOMER:
+                return result
             jobs = work.session.scalars(
                 select(JobRow).where(
                     JobRow.tenant_id == principal.tenant_id, JobRow.ticket_id == str(ticket_id)
@@ -221,6 +266,65 @@ def create_app(dependencies: Container | None = None) -> FastAPI:
                 for j in jobs
             ]
             return result
+
+    @app.post("/api/tickets/{ticket_id}/messages", status_code=201)
+    def message(
+        ticket_id: UUID,
+        data: MessageInput,
+        principal: Principal = Depends(actor),
+        resources: Container = Depends(deps),
+    ):
+        return {
+            "id": resources.cases.message(
+                principal, str(ticket_id), data.body, data.visibility, str(data.idempotency_key)
+            )
+        }
+
+    @app.post("/api/tickets/{ticket_id}/assignment")
+    def assignment(
+        ticket_id: UUID,
+        data: AssignmentInput,
+        principal: Principal = Depends(actor),
+        resources: Container = Depends(deps),
+    ):
+        resources.cases.assign(
+            principal, str(ticket_id), str(data.assignee), data.team, data.priority
+        )
+        return resources.cases.detail(principal, str(ticket_id))
+
+    @app.patch("/api/tickets/{ticket_id}/proposal")
+    def revise(
+        ticket_id: UUID,
+        data: RevisionInput,
+        principal: Principal = Depends(actor),
+        resources: Container = Depends(deps),
+    ):
+        resources.cases.revise(principal, str(ticket_id), data.digest, data.answer, data.action)
+        return resources.cases.detail(principal, str(ticket_id))
+
+    @app.post("/api/tickets/{ticket_id}/reopen")
+    def reopen(
+        ticket_id: UUID, principal: Principal = Depends(actor), resources: Container = Depends(deps)
+    ):
+        resources.cases.reopen(principal, str(ticket_id))
+        return resources.cases.detail(principal, str(ticket_id))
+
+    @app.put("/api/tickets/{ticket_id}/export/{export_id}")
+    def link_export(
+        ticket_id: UUID,
+        export_id: UUID,
+        principal: Principal = Depends(actor),
+        resources: Container = Depends(deps),
+    ):
+        resources.cases.link_export(principal, str(ticket_id), str(export_id))
+        return resources.cases.detail(principal, str(ticket_id))
+
+    @app.post("/api/tickets/{ticket_id}/confirm")
+    def confirm(
+        ticket_id: UUID, principal: Principal = Depends(actor), resources: Container = Depends(deps)
+    ):
+        resources.cases.confirm(principal, str(ticket_id))
+        return resources.cases.detail(principal, str(ticket_id))
 
     @app.post("/api/tickets/{ticket_id}/decision")
     def decide(
@@ -261,6 +365,7 @@ def create_app(dependencies: Container | None = None) -> FastAPI:
 
     @app.get("/api/knowledge")
     def documents(principal: Principal = Depends(actor), resources: Container = Depends(deps)):
+        principal.require_staff()
         with resources.db(principal.tenant_id) as work:
             return work.knowledge.documents()
 
@@ -301,20 +406,74 @@ def create_app(dependencies: Container | None = None) -> FastAPI:
         principal: Principal = Depends(actor),
         resources: Container = Depends(deps),
     ):
+        principal.require_staff()
         return resources.support.search(principal, data.query)
 
     @app.get("/api/exports")
     def exports(principal: Principal = Depends(actor), resources: Container = Depends(deps)):
+        return resources.cases.exports(principal)
+
+    @app.post("/api/exports", status_code=201)
+    def request_export(
+        data: ExportInput,
+        principal: Principal = Depends(actor),
+        resources: Container = Depends(deps),
+    ):
+        return {"id": resources.cases.create_export(principal, data.title)}
+
+    @app.get("/api/exports/{export_id}/download")
+    def download(
+        export_id: UUID, principal: Principal = Depends(actor), resources: Container = Depends(deps)
+    ):
+        artifact, checksum = resources.cases.download(principal, str(export_id))
+        return Response(
+            artifact,
+            media_type="text/csv; charset=utf-8",
+            headers={
+                "Content-Disposition": f'attachment; filename="informe-{export_id}.csv"',
+                "X-Artifact-SHA256": checksum,
+            },
+        )
+
+    @app.get("/api/team")
+    def team(principal: Principal = Depends(actor), resources: Container = Depends(deps)):
+        principal.require_staff()
         with resources.db(principal.tenant_id) as work:
-            return [
-                {"id": r.id, "status": r.status, "executions": r.executions}
-                for r in work.session.scalars(
-                    select(ExportRow).where(ExportRow.tenant_id == principal.tenant_id)
-                )
-            ]
+            return work.cases.members()
+
+    @app.get("/api/settings")
+    def organization_settings(
+        principal: Principal = Depends(actor), resources: Container = Depends(deps)
+    ):
+        principal.require_admin()
+        with resources.db(principal.tenant_id) as work:
+            return {
+                "policy": asdict(work.cases.policy()),
+                "integration": "Receptor privado de informes",
+            }
+
+    @app.put("/api/settings")
+    def update_settings(
+        data: PolicyInput,
+        principal: Principal = Depends(actor),
+        resources: Container = Depends(deps),
+    ):
+        resources.cases.configure(principal, ResolutionPolicy(**data.model_dump()))
+        return {"saved": True}
+
+    @app.put("/api/team/{user_id}/role")
+    def change_role(
+        user_id: UUID,
+        data: RoleInput,
+        principal: Principal = Depends(actor),
+        resources: Container = Depends(deps),
+    ):
+        resources.cases.role(principal, str(user_id), data.role)
+        return {"saved": True}
 
     @app.get("/api/audit")
     def audit(principal: Principal = Depends(actor), resources: Container = Depends(deps)):
+        principal.require_staff()
         with resources.db(principal.tenant_id) as work:
             return [
                 {
@@ -335,6 +494,7 @@ def create_app(dependencies: Container | None = None) -> FastAPI:
 
     @app.get("/api/metrics")
     def metrics(principal: Principal = Depends(actor), resources: Container = Depends(deps)):
+        principal.require_staff()
         with resources.db(principal.tenant_id) as work:
             rows = list(
                 work.session.scalars(

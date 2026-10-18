@@ -84,7 +84,7 @@ make evaluate-baseline
 ## 5. Diagnóstico
 
 - **API no saludable:** `docker compose logs --tail=100 migrate api postgres redis`. La migración debe terminar con código cero antes de arrancar la API.
-- **Caso en investigación:** consulta worker y scheduler. La entrega de trabajos se realiza cada cinco segundos. Tras cinco fallos el supervisor puede reintentar desde el detalle.
+- **Caso en investigación:** consulta worker y scheduler. La entrega de trabajos se realiza cada cinco segundos. Tras cinco fallos se prepara un escalado pendiente de autorización. El supervisor también puede reintentar el trabajo desde el detalle.
 - **403 al enviar formularios:** comprueba el origen configurado, la cookie de sesión y el token CSRF. Usa siempre el mismo hostname en el navegador; `localhost` y `127.0.0.1` son orígenes distintos.
 - **Documentos sin resultados después de cambiar embeddings:** vuelve a indexar. La consulta filtra por el identificador del espacio vectorial.
 - **Puertos ocupados:** cambia los cuatro puertos en `.env` si hace falta. No detengas otros proyectos para liberar puertos sin revisar su uso.

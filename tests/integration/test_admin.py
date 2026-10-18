@@ -19,7 +19,7 @@ def test_administration_is_repeatable_and_does_not_reset_passwords(resources, mo
     cli.seed()
     with resources.db.sessions() as session:
         users = list(session.scalars(select(UserRow).where(UserRow.email.like("%@demo1.test"))))
-    assert len(users) == 2
+    assert len(users) == 4
     assert (
         Auth(resources.db).login("supervisor@demo1.test", resources.config.demo_password)[1].role
         == Role.SUPERVISOR

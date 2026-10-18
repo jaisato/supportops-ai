@@ -84,6 +84,57 @@ class RagasEvaluator:
             self.runner.close()
             self.client.close()
 
+    def score_resolution(
+        self,
+        question,
+        answer,
+        evidence,
+        messages,
+        reference,
+        reference_answer="",
+        retrieved_evidence=None,
+    ):
+        """Opt-in judge scores; they never replace operational verification."""
+        from ragas.metrics.collections import (
+            AgentGoalAccuracyWithReference,
+            ContextPrecision,
+            ContextRecall,
+        )
+
+        llm = self.metric.llm
+
+        async def evaluate():
+            async with asyncio.timeout(180):
+                values = {
+                    "agent_goal_accuracy": await AgentGoalAccuracyWithReference(llm=llm).ascore(
+                        user_input=messages, reference=reference
+                    )
+                }
+                contexts = [
+                    e.text
+                    for e in (retrieved_evidence if retrieved_evidence is not None else evidence)
+                ]
+                if contexts and reference_answer:
+                    values["context_precision"] = await ContextPrecision(llm=llm).ascore(
+                        user_input=question, reference=reference_answer, retrieved_contexts=contexts
+                    )
+                    values["context_recall"] = await ContextRecall(llm=llm).ascore(
+                        user_input=question, reference=reference_answer, retrieved_contexts=contexts
+                    )
+                return values
+
+        result = self.score(question, answer, evidence)
+        result.update(context_precision=None, context_recall=None)
+        for name, metric in self.runner.run(evaluate()).items():
+            value = float(metric.value)
+            if math.isnan(value):
+                result[name] = None
+            elif not math.isfinite(value) or not 0 <= value <= 1:
+                raise DomainError("Ragas devolvió una puntuación fuera de rango")
+            else:
+                result[name] = value
+        return result
+
     def __enter__(self):
         return self
 

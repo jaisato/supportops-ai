@@ -12,7 +12,7 @@ docker compose up -d --build --wait
 
 El SDK recibe un JSON que separa ticket, hechos obtenidos del sistema y fragmentos documentales. La respuesta debe validar un esquema Pydantic con categoría, texto, acción e IDs de citas. No hay shell ni herramientas arbitrarias disponibles para el modelo. La aprobación y la ejecución se resuelven en código Python fuera de la inferencia.
 
-El proveedor tiene tiempo máximo de 45 segundos por solicitud y dos intentos de transporte. La outbox reintenta fallos de procesamiento hasta cinco veces; un fallo externo puede generar más de una llamada facturable aunque nunca duplique el efecto de negocio del simulador. Revisa las cuotas de tu cuenta y comienza con evaluaciones pequeñas. Las claves se guardan fuera de Git y nunca forman parte de las imágenes.
+El proveedor tiene tiempo máximo de 45 segundos por solicitud y dos intentos de transporte. La outbox reintenta fallos de procesamiento hasta cinco veces; un fallo externo puede generar más de una llamada facturable aunque nunca duplique el efecto operativo. Revisa las cuotas de tu cuenta y comienza con evaluaciones pequeñas. Las claves se guardan fuera de Git y nunca forman parte de las imágenes.
 
 ## Embeddings neuronales en CPU
 
@@ -44,7 +44,7 @@ El reranker añade memoria, descarga y latencia. La CI básica no descarga sus p
 
 ## Qué contiene el corpus
 
-`data/knowledge.json` contiene 36 documentos de un SaaS ficticio, distribuidos en exportaciones, permisos y límites de planes. El seed los carga en cada una de dos organizaciones. Son fixtures pedagógicos, no documentación de un producto comercial.
+`data/knowledge.json` contiene 36 documentos de un SaaS ficticio, distribuidos en exportaciones, permisos y límites de planes. El seed los carga, junto con un procedimiento de webhooks, en cada una de dos organizaciones. Son fixtures pedagógicos, no documentación de un producto comercial.
 
 `data/eval_cases.jsonl` contiene 150 casos sintéticos: 100 de desarrollo y 50 de prueba. `scripts/build-eval-corpus.py` documenta su construcción. Las familias de asuntos están separadas entre particiones; los contextos usan plantillas compartidas. Hay exportaciones fallidas, completadas y sin identificador, peticiones de permisos, consultas de plan y temas fuera del corpus.
 
@@ -131,3 +131,7 @@ El panel muestra latencia de investigación, tokens y coste estimado según las 
 Para exportar trazas, configura `SUPPORTOPS_OTLP_ENDPOINT` con la URL HTTP completa de recepción y `SUPPORTOPS_OTLP_HEADERS` con los encabezados del destino. Es compatible con un collector OTLP o el endpoint OTLP de Langfuse. Sigue la [documentación de Langfuse](https://langfuse.com/docs/opentelemetry/get-started) para generar la autenticación. El proyecto no incluye una instancia de Langfuse ni credenciales de un servicio alojado.
 
 Las trazas de API y trabajos no registran textos completos de tickets, claves ni contraseñas. Las métricas y la auditoría de la aplicación permanecen en PostgreSQL por organización. Configura retención de datos y borrado operativo según el uso que des al producto.
+
+## Casos resueltos y métricas de operaciones
+
+La [guía de resolución operativa](resolucion-operativa.md#evaluar-un-caso-real-con-ragas) añade evaluación de operaciones efectivamente registradas con Ragas ToolCallAccuracy y verificación del CSV, mensaje o recibo. El juez opcional incorpora AgentGoalAccuracyWithReference, ContextPrecision y ContextRecall. Las referencias de objetivo y respuesta se introducen por separado; no se confunde la documentación del procedimiento con la prueba de que ocurrió un efecto.

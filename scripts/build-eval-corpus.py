@@ -76,6 +76,8 @@ for split, indexes in [("development", range(5)), ("test", range(5, 10))]:
                 expected = (
                     "retry_export"
                     if export_status == "failed"
+                    else "ask_customer"
+                    if export_status == "missing"
                     else "reply"
                     if category == "plan"
                     else "create_escalation"

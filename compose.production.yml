@@ -2,6 +2,8 @@ name: supportops-production
 x-app: &app
   image: ${API_IMAGE:?Set an immutable API_IMAGE}
   environment: &environment
+    SUPPORTOPS_WEBHOOK_SECRET: ${SUPPORTOPS_WEBHOOK_SECRET:-}
+    SUPPORTOPS_WEBHOOK_URL: http://receiver:8001
     SUPPORTOPS_ENVIRONMENT: production
     SUPPORTOPS_PUBLIC_ORIGIN: ${SUPPORTOPS_PUBLIC_ORIGIN:?HTTPS origin required}
     SUPPORTOPS_PROVIDER: ${SUPPORTOPS_PROVIDER:-demo}
@@ -80,6 +82,14 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+  receiver:
+    <<: *app
+    command: [uvicorn, supportops.entrypoints.receiver:create_receiver, --factory, --host, 0.0.0.0, --port, '8001']
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
   worker:
     <<: *app
     command: [celery, -A, supportops.entrypoints.worker:celery, worker, --loglevel=INFO, --concurrency=2]

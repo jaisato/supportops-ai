@@ -63,7 +63,7 @@ Si tienes uv instalado, `make check` y `make test` son la alternativa. El lanzad
 2. Comprueba que la cabecera indica Gemini. Crea un caso sobre una exportación fallida E-104 y selecciona una exportación con estado `failed`.
 3. Espera la propuesta. Esta investigación llama a Gemini; revisa la respuesta, las citas y la acción.
 4. Aprueba la propuesta. En Operaciones, comprueba la exportación completada y el contador de ejecución. En Auditoría, comprueba la decisión y su resultado.
-5. Crea otra incidencia y recházala para verificar la otra transición. Las operaciones pertenecen al simulador persistente del proyecto.
+5. Crea otra incidencia y recházala para verificar la otra transición. Los datos del ejemplo son sintéticos, pero las operaciones generan archivos CSV, mensajes y recibos HTTP persistidos. La [guía de resolución operativa](resolucion-operativa.md) recorre los cuatro perfiles y permite evaluar esos resultados con Ragas.
 
 Las pruebas automáticas de navegador se ejecutan con `make web-check` y `make e2e`. Actúan sobre el proveedor del stack: para repetir sus expectativas deterministas y evitar consumo de API, usa el stack con `SUPPORTOPS_PROVIDER=demo`. No cambies el proveedor mientras haya investigaciones pendientes.
 

@@ -18,7 +18,7 @@ compose=(docker compose --env-file .env.production -f compose.production.yml)
 # Backup must succeed before schema or image changes.
 bash scripts/backup.sh
 "${compose[@]}" run --rm migrate
-"${compose[@]}" up -d --wait --wait-timeout 180 api worker scheduler web caddy
+"${compose[@]}" up -d --wait --wait-timeout 180 api worker scheduler receiver web caddy
 "${compose[@]}" exec -T api python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/ready')"
 origin=$(python3 -c "from pathlib import Path; print(next(line.split('=', 1)[1].strip() for line in Path('.env.production').read_text().splitlines() if line.startswith('SUPPORTOPS_PUBLIC_ORIGIN=')))")
 curl --proto '=https' --fail --silent --show-error --max-time 10 --retry 12 --retry-delay 5 --retry-all-errors "$origin/api/health/ready"

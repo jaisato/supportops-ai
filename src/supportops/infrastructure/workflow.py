@@ -24,7 +24,8 @@ def build_workflow(service: SupportService, checkpointer):
 
     def execute(state: WorkflowState):
         # Resume input alone never grants permission: the use case rechecks the aggregate.
-        return {"result": service.execute(state["tenant_id"], state["ticket_id"], state["digest"])}
+        digest = service.approved_digest(state["tenant_id"], state["ticket_id"])
+        return {"result": service.execute(state["tenant_id"], state["ticket_id"], digest)}
 
     graph = StateGraph(WorkflowState)
     graph.add_node("investigate", investigate)

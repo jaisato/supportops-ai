@@ -1,6 +1,6 @@
 # SupportOps AI
 
-Un centro de operaciones de soporte que investiga incidencias, consulta documentación de la organización, prepara una propuesta con fuentes y ejecuta una acción después de la aprobación de un supervisor.
+Un centro de operaciones de soporte que investiga incidencias, consulta documentación de la organización, prepara una propuesta con fuentes y permite al agente resolver casos dentro de sus permisos, con revisión del supervisor para las excepciones. El cliente conversa con soporte, descarga informes CSV reales y confirma la resolución.
 
 El producto permite demostrar ingeniería de IA aplicada: recuperación híbrida, salida estructurada del modelo, autorización independiente del LLM, procesos duraderos, aislamiento de organizaciones, idempotencia, evaluación y operación con Docker.
 
@@ -18,24 +18,27 @@ make seed
 - OpenAPI y pruebas manuales de la API: <http://localhost:8091/api/docs>
 - Disponibilidad: <http://localhost:8091/api/health/ready>
 
-`make up` genera `.env` con secretos aleatorios y permisos `0600`, construye las imágenes, espera PostgreSQL y Redis y aplica las migraciones. Una configuración existente se conserva. `make seed` crea dos organizaciones, cuatro usuarios y 36 documentos por organización; repetirlo no cambia las contraseñas ni reinicia las exportaciones.
+`make up` genera `.env` con secretos aleatorios y permisos `0600`, construye las imágenes, espera PostgreSQL y Redis y aplica las migraciones. Una configuración existente se conserva y se añade el secreto privado de la integración si falta. Cuando hay modelos de ML configurados, se incluye automáticamente `compose.ai.yml`. `make seed` crea dos organizaciones, ocho usuarios y 37 documentos por organización; repetirlo no cambia las contraseñas ni reinicia las exportaciones.
 
-| Organización | Supervisor | Operador |
+| Perfil | Empresa Demo 1 | Empresa Demo 2 |
 | --- | --- | --- |
-| Empresa Demo 1, Pro | `supervisor@demo1.test` | `operator@demo1.test` |
-| Empresa Demo 2, Basic | `supervisor@demo2.test` | `operator@demo2.test` |
+| Cliente | `customer@demo1.test` | `customer@demo2.test` |
+| Agente | `operator@demo1.test` | `operator@demo2.test` |
+| Supervisor | `supervisor@demo1.test` | `supervisor@demo2.test` |
+| Administrador | `admin@demo1.test` | `admin@demo2.test` |
 
 Consulta **en tu equipo** `SUPPORTOPS_DEMO_PASSWORD` en `.env` para iniciar sesión. Es una contraseña generada para esta instalación, no un valor publicado en Git. La ingesta de datos de demostración está bloqueada en producción.
 
 ## Prueba el producto
 
-1. Entra como supervisor y crea un caso de **exportación fallida E-104**. Selecciona una exportación con estado `failed` en el formulario.
-2. Espera la investigación. Comprueba la respuesta, sus fragmentos citados y el identificador de la acción propuesta.
-3. Aprueba. El trabajador reanuda el proceso, vuelve a verificar la autorización, reintenta la exportación del simulador y comprueba `completed`.
-4. En **Operaciones**, el contador debe ser uno. En **Auditoría** aparecen la propuesta, el supervisor y el resultado. Los mensajes duplicados no vuelven a ejecutar la operación.
-5. Prueba también una consulta de cuota y una solicitud de permisos. La primera puede resolverse con una respuesta; la segunda se escala. Un operador puede crear casos pero no aprobarlos.
+1. Entra como **customer** y crea un informe de ejemplo en **Operaciones**. Pulsa **Solicitar ayuda con este informe**.
+2. Entra como **operator**, abre el caso y asúmelo desde **Asignación y prioridad**.
+3. Revisa las fuentes y la investigación. Puedes escribir notas internas, responder al cliente o editar la propuesta antes de autorizarla.
+4. Aprueba el reintento. El worker genera un CSV y verifica su SHA-256; el resultado aparece en el caso y en Operaciones.
+5. Vuelve como **customer**, descarga el archivo y pulsa **Confirmar resolución**. Las notas internas no son visibles.
+6. Desde el informe generado, solicita su entrega a la integración. Soporte puede reintentar el webhook y comprobar su recibo HTTP persistido.
 
-El simulador es una parte funcional y persistida del proyecto. No está conectado a un SaaS comercial ni envía correos: las acciones admitidas son registrar una respuesta, reintentar una exportación del simulador y registrar un escalado.
+La [guía de resolución operativa](docs/resolucion-operativa.md) explica el recorrido completo, los cuatro perfiles, la petición de información, el escalado, las políticas y la evaluación de casos reales con RAGAS. Los datos son sintéticos, los efectos se persisten y el receptor es una integración local de ejemplo. Los mensajes se publican en el portal; no se envían correos ni se conecta un SaaS comercial.
 
 ## IA de demostración y proveedor real
 
@@ -57,7 +60,7 @@ La implementación incluye un adaptador real para **Gemini mediante `google-gena
 | Seguridad de acceso | pwdlib/Argon2, sesiones opacas, CSRF, roles y RLS |
 | Interfaz | Next.js 16, React 19, TypeScript, CSS adaptable |
 | Observabilidad | OpenTelemetry/OTLP, métricas de latencia/tokens/coste y auditoría |
-| Calidad | pytest, pytest-cov, Playwright, Ruff, mypy, import-linter, pip-audit y Ragas Faithfulness |
+| Calidad | pytest, pytest-cov, Playwright, Ruff, mypy, import-linter, pip-audit y Ragas (respuesta, recuperación y operaciones) |
 | Operación | Docker Engine, Docker Compose, Caddy, GitHub Actions, GHCR |
 
 Se eligen por su función y compatibilidad, sin afirmar que cada paquete sea el número uno en adopción. Las versiones exactas están en `uv.lock` y `web/package-lock.json`; [fuentes y decisiones](docs/decisiones.md) registra las referencias oficiales y los compromisos.
@@ -114,6 +117,8 @@ GitHub Actions ejecuta comprobaciones estáticas, auditorías de dependencias, c
 
 ## Evaluación con Ragas
 
+Además del corpus, puedes evaluar un caso que hayas resuelto: `scripts/evaluate-resolution.py` utiliza `ToolCallAccuracy` y comprueba los efectos persistidos sin API de pago. El juez opcional añade fidelidad, objetivo y recuperación. [Comandos e interpretación](docs/resolucion-operativa.md#evaluar-un-caso-real-con-ragas).
+
 El evaluador de fidelidad es **Ragas**, con la métrica textual `Faithfulness` y Gemini como juez. Configura `SUPPORTOPS_GEMINI_API_KEY` en `.env` y ejecuta:
 
 ```bash
@@ -134,6 +139,7 @@ Los resultados de Ragas se guardan en `reports/ragas.json`, con versión, modelo
 
 ## Documentación
 
+- [Producto, roles, acciones reales y evaluación de casos](docs/resolucion-operativa.md)
 - [Montaje y trabajo diario en WSL2](docs/desarrollo.md)
 - [DDD, arquitectura hexagonal y seguridad](docs/arquitectura.md)
 - [IA, evaluaciones y límites del corpus](docs/ia-y-evaluacion.md)

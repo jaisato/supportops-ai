@@ -28,7 +28,7 @@ def test_hash_embedding_is_deterministic_normalized_and_handles_empty():
     "subject,export_id,facts,category,action",
     [
         ("Exportación E-104", "id", {"export_status": "failed"}, "export", Action.RETRY_EXPORT),
-        ("Exportación E-104", None, {}, "export", Action.ESCALATE),
+        ("Exportación E-104", None, {}, "export", Action.ASK_CUSTOMER),
         ("Permisos de acceso", None, {}, "permissions", Action.ESCALATE),
         ("Límite del plan", None, {"plan": "Pro"}, "plan", Action.REPLY),
         (

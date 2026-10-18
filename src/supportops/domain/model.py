@@ -35,8 +35,10 @@ class Conflict(DomainError):
 
 
 class Role(StrEnum):
+    CUSTOMER = "customer"
     OPERATOR = "operator"
     SUPERVISOR = "supervisor"
+    ADMIN = "admin"
 
 
 class Status(StrEnum):
@@ -47,12 +49,16 @@ class Status(StrEnum):
     RESOLVED = "resolved"
     ESCALATED = "escalated"
     FAILED = "failed"
+    WAITING = "waiting_customer"
+    CONFIRMED = "confirmed"
 
 
 class Action(StrEnum):
     REPLY = "reply"
     RETRY_EXPORT = "retry_export"
     ESCALATE = "create_escalation"
+    ASK_CUSTOMER = "ask_customer"
+    RETRY_WEBHOOK = "retry_webhook"
 
 
 @dataclass(frozen=True)
@@ -65,6 +71,14 @@ class Principal:
     def require_supervisor(self) -> None:
         if self.role != Role.SUPERVISOR:
             raise Forbidden("Se requiere el rol supervisor")
+
+    def require_staff(self) -> None:
+        if self.role not in {Role.OPERATOR, Role.SUPERVISOR, Role.ADMIN}:
+            raise Forbidden("Acceso reservado al equipo")
+
+    def require_admin(self) -> None:
+        if self.role != Role.ADMIN:
+            raise Forbidden("Se requiere el administrador de organización")
 
 
 @dataclass(frozen=True)
@@ -92,7 +106,7 @@ class Proposal:
             raise DomainError("La respuesta debe contener entre 1 y 12000 caracteres")
         if self.input_tokens < 0 or self.output_tokens < 0:
             raise DomainError("Consumo de tokens inválido")
-        if self.action == Action.RETRY_EXPORT:
+        if self.action in {Action.RETRY_EXPORT, Action.RETRY_WEBHOOK}:
             if set(self.arguments) != {"export_id"} or not self.arguments["export_id"]:
                 raise DomainError("La exportación debe estar identificada")
         elif self.arguments:
@@ -118,6 +132,13 @@ class Ticket:
     approved_by: str | None = None
     revision: int = 1
     created_at: datetime = field(default_factory=utcnow)
+    requester_id: str | None = None
+    assigned_to: str | None = None
+    team: str = "support"
+    priority: str = "normal"
+    due_at: datetime | None = None
+    cycle: int = 1
+    investigation: list[dict[str, str]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if not self.subject.strip() or len(self.subject) > 200:
@@ -129,7 +150,7 @@ class Ticket:
         if self.status not in {Status.NEW, Status.FAILED}:
             raise Conflict("El ticket ya tiene una propuesta")
         if (
-            proposal.action == Action.RETRY_EXPORT
+            proposal.action in {Action.RETRY_EXPORT, Action.RETRY_WEBHOOK}
             and proposal.arguments["export_id"] != self.export_id
         ):
             raise DomainError("La acción no corresponde a la exportación del ticket")
@@ -137,16 +158,40 @@ class Ticket:
         self.status = Status.REVIEW
         self.revision += 1
 
-    def decide(self, actor: Principal, digest: str, approve: bool) -> bool:
-        actor.require_supervisor()
+    def require_visible(self, actor: Principal) -> None:
+        if actor.tenant_id != self.tenant_id or (
+            actor.role == Role.CUSTOMER and actor.id != self.requester_id
+        ):
+            raise NotFound("Caso no encontrado")
+
+    def require_agent(self, actor: Principal) -> None:
+        self.require_visible(actor)
+        if actor.role == Role.SUPERVISOR:
+            return
+        if actor.role != Role.OPERATOR or self.assigned_to != actor.id:
+            raise Forbidden("La acción requiere el agente asignado o un supervisor")
+
+    def decide(
+        self, actor: Principal, digest: str, approve: bool, *, operator_allowed: bool = False
+    ) -> bool:
         if actor.tenant_id != self.tenant_id:
             raise Forbidden("Organización incorrecta")
+        if actor.role != Role.SUPERVISOR:
+            self.require_agent(actor)
         if self.proposal is None or digest != self.proposal.digest:
             raise Conflict("La propuesta ha cambiado; vuelve a revisarla")
-        if approve and self.status in {Status.APPROVED, Status.RESOLVED, Status.ESCALATED}:
+        if approve and self.status in {
+            Status.APPROVED,
+            Status.RESOLVED,
+            Status.ESCALATED,
+            Status.WAITING,
+            Status.CONFIRMED,
+        }:
             return False
         if not approve and self.status == Status.REJECTED:
             return False
+        if actor.role != Role.SUPERVISOR and not operator_allowed:
+            raise Forbidden("Esta operación requiere revisión del supervisor")
         if self.status != Status.REVIEW:
             raise Conflict("El ticket no está pendiente de aprobación")
         self.status = Status.APPROVED if approve else Status.REJECTED
@@ -157,7 +202,8 @@ class Ticket:
     def finish(self) -> None:
         if self.status != Status.APPROVED or self.proposal is None or self.approved_by is None:
             raise Conflict("No existe una aprobación válida")
-        self.status = (
-            Status.ESCALATED if self.proposal.action == Action.ESCALATE else Status.RESOLVED
-        )
+        self.status = {
+            Action.ESCALATE: Status.ESCALATED,
+            Action.ASK_CUSTOMER: Status.WAITING,
+        }.get(self.proposal.action, Status.RESOLVED)
         self.revision += 1

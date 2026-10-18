@@ -62,7 +62,7 @@ Una cifra alta no prueba calidad del LLM, seguridad exhaustiva ni capacidad de c
 
 ## GitHub Actions
 
-`ci.yml` se ejecuta en pull request, al hacer push a `codex/initial-implementation` y mediante `workflow_dispatch`. En una PR se ejecuta `quality`; `integration` y `optional-ml` se omiten para reducir el coste. Estos dos jobs se ejecutan en la rama predeterminada y en lanzamientos manuales. Una PR verde por sí sola acredita las comprobaciones rápidas; consulta una ejecución completa o reproduce la integración local antes de fusionar cambios que la afecten.
+`ci.yml` se ejecuta en pull request, al hacer push a `codex/initial-implementation` y mediante `workflow_dispatch`. En una PR se ejecutan `quality` e `integration`, incluyendo las regresiones de resolución y navegador. `optional-ml` conserva su ejecución en la rama predeterminada y en lanzamientos manuales. No se necesitan claves de Gemini para estos checks.
 
 Sus jobs:
 
@@ -87,3 +87,7 @@ make e2e
 ```
 
 La suite guarda traza y captura al fallar. Los tests usan el worker real y esperan estados observables; no cambian directamente los estados por SQL. Los casos sintéticos creados por E2E quedan en la organización demo y pueden verse en la interfaz. No uses la suite contra producción.
+
+## Resolución operativa
+
+La [guía de producto](resolucion-operativa.md#pruebas) describe los escenarios añadidos: clientes de una misma organización, conversación privada/pública, permisos por asignación, CSV real, recibos HTTP, respuesta perdida, reapertura y RAGAS sobre efectos registrados. El receptor de las pruebas usa HTTP real en un puerto local temporal y la base de tests.

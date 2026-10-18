@@ -151,3 +151,7 @@ curl --fail https://supportops-ai.jasato.com/api/health/ready
 La disponibilidad de API comprueba PostgreSQL y Redis; no garantiza que los trabajadores estén al día. Comprueba también casos pendientes, trabajos fallidos, espacio en disco, copias y un caso completo supervisado. Los logs rotan por tamaño. Las trazas OTLP requieren un receptor configurado. Establece retención de sesiones, auditoría, checkpoints y documentos antes de usar datos personales reales.
 
 La aceptación local `bash scripts/smoke-production.sh` crea un proyecto Compose único, una CA local, puertos de loopback y volúmenes temporales. Inserta un marcador, hace copia, lo modifica y restaura para comprobar que vuelve al valor anterior. Elimina únicamente su propio entorno al finalizar. No obtiene un certificado ACME público ni se conecta a Hetzner.
+
+## Perfiles y receptor de informes
+
+Crea también un usuario `--role admin` para configurar la organización, `--role operator` para soporte y `--role customer` para el portal. El administrador no hereda permisos de supervisor. Define `SUPPORTOPS_WEBHOOK_SECRET` con un secreto independiente de al menos 24 caracteres. API, worker y receptor privado reciben ese secreto; no se expone ningún puerto de `receiver` al host. Las copias PostgreSQL incluyen los CSV y recibos. Consulta [la guía funcional](resolucion-operativa.md) antes de habilitar el flujo para usuarios.

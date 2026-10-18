@@ -89,9 +89,17 @@ def run_job(app, tenant_id: str, job_id: str):
                 dsn = app.config.database_url.replace("postgresql+psycopg://", "postgresql://", 1)
                 with psycopg.connect(dsn, autocommit=True, prepare_threshold=0) as connection:
                     graph = build_workflow(app.support, PostgresSaver(connection))
-                    graph_config = {"configurable": {"thread_id": key}, "recursion_limit": 12}
+                    cycle = int(kind.split(":")[1]) if ":" in kind else 1
+                    with app.db(tenant_id) as work:
+                        current_cycle = work.tickets.get(ticket_id).cycle
+                    thread = key if cycle == 1 else f"{key}:{cycle}"
+                    graph_config = {"configurable": {"thread_id": thread}, "recursion_limit": 12}
                     state = graph.get_state(graph_config)
-                    if kind == "analyse":
+                    if cycle != current_cycle:
+                        pass  # A delayed delivery from an earlier case cycle is obsolete.
+                    elif kind.startswith("recover"):
+                        app.support.recover_failure(tenant_id, ticket_id, cycle)
+                    elif kind.startswith("analyse"):
                         if not state.values:
                             graph.invoke(
                                 {"tenant_id": tenant_id, "ticket_id": ticket_id}, graph_config
@@ -126,6 +134,9 @@ def run_job(app, tenant_id: str, job_id: str):
                     work.audit(
                         ticket_id, "job.failed", "system", {"job_id": job_id, "error": job.error}
                     )
+                    if not kind.startswith("recover"):
+                        cycle = int(kind.split(":")[1]) if ":" in kind else 1
+                        work.enqueue(ticket_id, "recover" if cycle == 1 else f"recover:{cycle}")
                 work.commit()
         logger.warning("job_failed", job_id=job_id, error=type(exc).__name__)
         return

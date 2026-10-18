@@ -1,4 +1,5 @@
 export type User = {
+  id: string;
   email: string;
   role: string;
   tenant_id: string;
@@ -18,6 +19,28 @@ export type Ticket = {
   body: string;
   status: string;
   created_at: string;
+  export_id: string | null;
+  requester_id: string | null;
+  assigned_to: string | null;
+  team: string;
+  priority: string;
+  due_at: string | null;
+  cycle: number;
+  investigation?: { tool: string; result: string }[];
+  messages?: {
+    id: string;
+    author_id: string;
+    body: string;
+    visibility: string;
+    created_at: string;
+  }[];
+  timeline?: Audit[];
+  results?: Record<string, string>[];
+  authorization?: {
+    can_decide: boolean;
+    reason: string;
+    requires_supervisor: boolean;
+  };
   proposal_digest: string | null;
   proposal: null | {
     answer: string;
@@ -36,7 +59,24 @@ export type Ticket = {
     attempts: number;
   }[];
 };
-export type Export = { id: string; status: string; executions: number };
+export type Export = {
+  id: string;
+  title: string;
+  status: string;
+  executions: number;
+  rows: number;
+  downloadable: boolean;
+  artifact_sha256: string | null;
+  error_code: string | null;
+  delivery_status: string;
+  delivery_receipt: string | null;
+};
+export type Member = { id: string; email: string; role: string };
+export type Api = (
+  path: string,
+  method?: string,
+  data?: unknown,
+) => Promise<any>;
 export type Document = { id: string; title: string; source: string };
 export type Audit = {
   id: string;

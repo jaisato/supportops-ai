@@ -3,7 +3,7 @@ EVAL_LIMIT ?= 5
 configure:
 	python3 scripts/configure.py
 up: configure
-	docker compose up -d --build --wait
+	python3 scripts/stack.py up -d --build --wait
 down:
 	docker compose down
 seed:

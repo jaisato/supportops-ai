@@ -13,10 +13,15 @@ def constrain_proposal(
         raise DomainError("El modelo devolvió una referencia desconocida")
     disallowed = (
         proposal.category in {"permissions", "other"}
+        and proposal.action != Action.ASK_CUSTOMER
         or (
             proposal.action == Action.RETRY_EXPORT
             and (facts.get("export_status") != "failed" or proposal.category != "export")
         )
-        or (not proposal.evidence and proposal.action != Action.ESCALATE)
+        or (
+            proposal.action == Action.RETRY_WEBHOOK
+            and (facts.get("export_status") != "completed" or proposal.category != "webhook")
+        )
+        or (not proposal.evidence and proposal.action not in {Action.ESCALATE, Action.ASK_CUSTOMER})
     )
     return replace(proposal, action=Action.ESCALATE, arguments={}) if disallowed else proposal
