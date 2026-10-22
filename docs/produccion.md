@@ -33,6 +33,7 @@ Copia `.env.production.example` como `.env.production` **en el VPS**, con permis
 - `DOMAIN=supportops-ai.jasato.com` y `SUPPORTOPS_PUBLIC_ORIGIN=https://supportops-ai.jasato.com`.
 - `ACME_EMAIL`: una dirección válida que controles.
 - Tres secretos distintos para propietario PostgreSQL, usuario runtime y Redis. Genera cada uno con `python3 -c 'import secrets; print(secrets.token_hex(32))'`.
+- `SUPPORTOPS_WEBHOOK_SECRET`: un cuarto secreto independiente, de al menos 24 caracteres hexadecimales, generado igual. El receptor privado lo exige en cada entrega y `compose.production.yml` no arranca sin él; una instalación anterior a la migración `0002` debe añadirlo a su `.env.production` antes de actualizar.
 - Proveedor, clave, modelo y tarifas cuando actives Gemini. `demo` sigue siendo un modo válido para una demostración pública identificada.
 - `API_IMAGE` y `WEB_IMAGE`: referencias de GHCR con SHA completo de un commit publicado. La imagen de API con extras usa `<sha>-ml`.
 
@@ -138,7 +139,7 @@ La copia usa formato custom de PostgreSQL, escribe primero un temporal y lo reno
 
 Las copias locales protegen frente a una actualización fallida, no frente a perder el VPS. Copia los dumps a almacenamiento externo cifrado, define retención y prueba la restauración periódicamente. No hay un destino externo ni una tarea programada creados por este proyecto.
 
-Para retroceder código, vuelve a seleccionar un SHA anterior compatible con el esquema. `.env.previous` permite recuperar las referencias previas. No apliques `alembic downgrade` automáticamente: una migración destructiva requiere restaurar una copia compatible y asumir la pérdida de cambios posteriores. El proyecto tiene una migración inicial; cada migración futura debe diseñarse y probarse con su estrategia de rollback.
+Para retroceder código, vuelve a seleccionar un SHA anterior compatible con el esquema. `.env.previous` permite recuperar las referencias previas. No apliques `alembic downgrade` automáticamente: una migración destructiva requiere restaurar una copia compatible y asumir la pérdida de cambios posteriores. El proyecto tiene dos migraciones (`0001` inicial y `0002`, aditiva, cuyo `downgrade` elimina tablas y columnas con datos); cada migración futura debe diseñarse y probarse con su estrategia de rollback.
 
 ## Comprobaciones operativas
 

@@ -2,7 +2,7 @@ name: supportops-production
 x-app: &app
   image: ${API_IMAGE:?Set an immutable API_IMAGE}
   environment: &environment
-    SUPPORTOPS_WEBHOOK_SECRET: ${SUPPORTOPS_WEBHOOK_SECRET:-}
+    SUPPORTOPS_WEBHOOK_SECRET: ${SUPPORTOPS_WEBHOOK_SECRET:?Set an independent webhook secret of at least 24 hex characters}
     SUPPORTOPS_WEBHOOK_URL: http://receiver:8001
     SUPPORTOPS_ENVIRONMENT: production
     SUPPORTOPS_PUBLIC_ORIGIN: ${SUPPORTOPS_PUBLIC_ORIGIN:?HTTPS origin required}

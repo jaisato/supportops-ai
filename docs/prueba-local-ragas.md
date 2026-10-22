@@ -36,7 +36,7 @@ curl --fail --silent --show-error http://localhost:8091/api/health/ready
 
 El endpoint debe indicar `status: ok`, `provider: gemini` y `embedding: sentence-transformers`. La imagen instala PyTorch CPU y Sentence Transformers; no necesitas CUDA. En el primer arranque se descargan los pesos, con un consumo adicional de red, RAM y disco. Los procesos comparten el volumen `model_cache`.
 
-Si el arranque supera el tiempo de espera, consulta `docker compose logs --tail=80 api worker` para distinguir una descarga en curso de un error de configuración y repite el comando cuando termine. Con reranking o embeddings neuronales, utiliza siempre el override `compose.ai.yml` al reconstruir; `make up` por sí solo construye la imagen base sin ML.
+Si el arranque supera el tiempo de espera, consulta `docker compose logs --tail=80 api worker` para distinguir una descarga en curso de un error de configuración y repite el comando cuando termine. Con reranking o embeddings neuronales, `make up` (a través de `scripts/stack.py`) añade automáticamente el override `compose.ai.yml` cuando `.env` tiene modelos configurados; si invocas `docker compose` a mano, inclúyelo tú al reconstruir.
 
 ## 3. Cargar y reindexar la documentación demo
 
