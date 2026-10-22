@@ -921,3 +921,62 @@ footer span {
     scroll-behavior: auto !important;
   }
 }
+
+.case-workspace {
+  overflow-wrap: anywhere;
+}
+.case-workspace > h3 {
+  margin-top: 24px;
+}
+.message {
+  padding: 14px;
+  margin-block: 12px;
+  background: #f1f6ef;
+  border-radius: 8px;
+}
+.message.internal {
+  background: #fff5d9;
+  border-left: 3px solid #b48a2c;
+}
+.message p {
+  margin: 10px 0 0;
+  color: var(--ink);
+}
+.report-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 18px;
+}
+.report-card {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 20px;
+  min-width: 0;
+}
+.report-card .secondary {
+  display: inline-block;
+  margin-block: 8px;
+}
+.checksum {
+  overflow-wrap: anywhere;
+  display: block;
+}
+.overdue {
+  color: #a44b27;
+  font-weight: 600;
+}
+.member-row {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 20px;
+}
+input[type="checkbox"] {
+  width: auto;
+  display: inline-block;
+  margin-right: 8px;
+}
+.badge.waiting_customer {
+  background: #fff5d9;
+}
+.badge.confirmed {
+  background: #d8efbc;
+}

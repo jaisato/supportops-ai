@@ -9,8 +9,12 @@ import type {
   Document,
   Audit,
   Metrics,
+  Member,
 } from "../lib/models";
 import { Login } from "../components/Login";
+import { CaseWorkspace } from "../components/CaseWorkspace";
+import { Operations } from "../components/Operations";
+import { Organization } from "../components/Organization";
 
 const labels: Record<string, string> = {
   new: "En investigación",
@@ -20,6 +24,10 @@ const labels: Record<string, string> = {
   escalated: "Escalado",
   rejected: "Rechazado",
   failed: "Error",
+  waiting_customer: "Esperando al cliente",
+  confirmed: "Confirmado por el cliente",
+  ask_customer: "Pedir información",
+  retry_webhook: "Entregar notificación",
   retry_export: "Reintentar exportación",
   create_escalation: "Escalar a especialista",
   reply: "Publicar respuesta",
@@ -30,6 +38,7 @@ const tabs = [
   { id: "operations", icon: "⇄", name: "Operaciones" },
   { id: "audit", icon: "◷", name: "Auditoría" },
   { id: "metrics", icon: "◈", name: "Calidad y consumo" },
+  { id: "settings", icon: "⚙", name: "Organización" },
 ];
 const status = (s: string) => (
   <span className={`badge ${s}`}>{labels[s] || s}</span>
@@ -51,6 +60,12 @@ export default function Dashboard() {
     [documents, setDocuments] = useState<Document[]>([]),
     [audit, setAudit] = useState<Audit[]>([]),
     [metrics, setMetrics] = useState<Metrics | null>(null);
+  const [members, setMembers] = useState<Member[]>([]);
+  const visibleTabs = tabs.filter((t) =>
+    user?.role === "customer"
+      ? ["tickets", "operations"].includes(t.id)
+      : t.id !== "settings" || user?.role === "admin",
+  );
   const [creating, setCreating] = useState(false),
     [busy, setBusy] = useState(false),
     [filter, setFilter] = useState(""),
@@ -96,14 +111,16 @@ export default function Dashboard() {
   }, []);
   const refresh = useCallback(async () => {
     if (!user) return;
-    const [ts, es, ms] = await Promise.all([
+    const [ts, es, ms, team] = await Promise.all([
       api("/tickets"),
       api("/exports"),
-      api("/metrics"),
+      user.role === "customer" ? Promise.resolve(null) : api("/metrics"),
+      user.role === "customer" ? Promise.resolve([]) : api("/team"),
     ]);
     setTickets(ts || []);
     setExports(es || []);
     setMetrics(ms);
+    setMembers(team || []);
     if (selected) {
       const detail = await api(`/tickets/${selected.id}`);
       setSelected((current) => (current?.id === detail?.id ? detail : current));
@@ -173,7 +190,7 @@ export default function Dashboard() {
       });
       setCreating(false);
       await refresh();
-      setSelected(result);
+      setSelected(await api(`/tickets/${result.id}`));
     });
   };
   const decision = (choice: "approve" | "reject") =>
@@ -203,13 +220,22 @@ export default function Dashboard() {
           <div>
             <strong>Espacio de soporte</strong>
             <small>
-              {user.role === "supervisor" ? "Supervisor" : "Operador"}
+              {
+                (
+                  {
+                    supervisor: "Supervisor",
+                    operator: "Agente de soporte",
+                    customer: "Cliente",
+                    admin: "Administrador",
+                  } as Record<string, string>
+                )[user.role]
+              }
             </small>
           </div>
         </div>
         <p className="nav-label">WORKSPACE</p>
         <nav>
-          {tabs.map((t) => (
+          {visibleTabs.map((t) => (
             <button
               key={t.id}
               className={tab === t.id ? "active" : ""}
@@ -252,7 +278,7 @@ export default function Dashboard() {
             Workspace <i>/</i> {tabs.find((t) => t.id === tab)?.name}
           </span>
           <span className="mode">
-            {metrics?.provider === "gemini"
+            {(metrics?.provider || user.provider) === "gemini"
               ? "✦ Gemini · IA real"
               : "◉ Demo · reglas deterministas"}
           </span>
@@ -268,7 +294,7 @@ export default function Dashboard() {
                   : "Información de tu organización, con trazabilidad de principio a fin."}
               </p>
             </div>
-            {tab === "tickets" && (
+            {tab === "tickets" && user.role !== "admin" && (
               <button className="primary" onClick={() => setCreating(true)}>
                 ＋ Nuevo caso
               </button>
@@ -284,14 +310,27 @@ export default function Dashboard() {
           )}
           {tab === "tickets" && (
             <>
+              <p className="notice">
+                {user.role === "customer"
+                  ? "Solicita ayuda con tus informes, conversa con soporte y confirma la solución cuando puedas descargar el resultado."
+                  : "Investiga el problema del cliente, asume el caso y ejecuta una solución. Cada operación deja un resultado comprobable y un historial."}
+              </p>
               <div className="stats">
                 <article>
                   <span>Casos registrados</span>
                   <strong>{tickets.length}</strong>
-                  <small>En esta organización</small>
+                  <small>
+                    {user.role === "customer"
+                      ? "Tus solicitudes"
+                      : "En esta organización"}
+                  </small>
                 </article>
                 <article>
-                  <span>Revisión humana</span>
+                  <span>
+                    {user.role === "customer"
+                      ? "En revisión por soporte"
+                      : "Revisión humana"}
+                  </span>
                   <strong>
                     {
                       tickets.filter((t) => t.status === "awaiting_approval")
@@ -299,12 +338,20 @@ export default function Dashboard() {
                     }
                     <i className="amber-dot" />
                   </strong>
-                  <small>Listos para tu decisión</small>
+                  <small>
+                    {user.role === "customer"
+                      ? "El equipo está revisando la solución"
+                      : "Pendientes de autorización del equipo"}
+                  </small>
                 </article>
                 <article>
                   <span>Casos resueltos</span>
                   <strong>
-                    {tickets.filter((t) => t.status === "resolved").length}
+                    {
+                      tickets.filter((t) =>
+                        ["resolved", "confirmed"].includes(t.status),
+                      ).length
+                    }
                   </strong>
                   <small>Resultado verificado</small>
                 </article>
@@ -414,7 +461,7 @@ export default function Dashboard() {
                             {selected.proposal.model}
                           </small>
                           {selected.status === "awaiting_approval" &&
-                            (user.role === "supervisor" ? (
+                            (selected.authorization?.can_decide ? (
                               <div className="decision">
                                 <button
                                   disabled={busy}
@@ -436,16 +483,35 @@ export default function Dashboard() {
                                 </small>
                               </div>
                             ) : (
-                              <p>Un supervisor debe revisar esta propuesta.</p>
+                              <p>
+                                {selected.authorization?.reason ||
+                                  "Asume el caso para revisar la propuesta."}
+                              </p>
                             ))}
                         </>
-                      ) : (
+                      ) : user.role !== "customer" ? (
                         <div className="investigating">
                           <span className="pulse" /> Investigando documentación
                           y datos del cliente…
                         </div>
-                      )}
-                      {selected.jobs?.some((j) => j.status === "failed") && (
+                      ) : null}
+                      <CaseWorkspace
+                        key={selected.id}
+                        ticket={selected}
+                        user={user}
+                        members={members}
+                        exports={exports}
+                        api={api}
+                        refresh={refresh}
+                        act={act}
+                        busy={busy}
+                      />
+                      {selected.jobs?.some(
+                        (j) =>
+                          j.status === "failed" &&
+                          Number(j.kind.split(":")[1] || "1") ===
+                            selected.cycle,
+                      ) && (
                         <div className="error">
                           El procesamiento necesita atención.
                           {user.role === "supervisor" && (
@@ -576,34 +642,28 @@ export default function Dashboard() {
             </div>
           )}
           {tab === "operations" && (
-            <section className="panel padded">
-              <h2>Exportaciones del SaaS de demostración</h2>
-              <p>
-                Estos registros reflejan efectos reales en la base de datos del
-                simulador. Cada reintento se verifica y conserva un recibo de
-                ejecución.
-              </p>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Exportación</th>
-                    <th>Estado</th>
-                    <th>Ejecuciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {exports.map((e) => (
-                    <tr key={e.id}>
-                      <td>
-                        <code>{e.id}</code>
-                      </td>
-                      <td>{status(e.status)}</td>
-                      <td>{e.executions}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
+            <Operations
+              user={user}
+              exports={exports}
+              api={api}
+              refresh={refresh}
+              act={act}
+              busy={busy}
+              openCase={async (id) => {
+                await refresh();
+                setSelected(await api(`/tickets/${id}`));
+                setTab("tickets");
+              }}
+            />
+          )}
+          {tab === "settings" && user.role === "admin" && (
+            <Organization
+              api={api}
+              members={members}
+              act={act}
+              busy={busy}
+              refresh={refresh}
+            />
           )}
           {tab === "audit" && (
             <section className="panel padded">

@@ -22,9 +22,9 @@ import sys
 from pathlib import Path
 root, scratch = map(Path, sys.argv[1:])
 content=(root/'.env.production.example').read_text()
-for marker in ['GENERATE_A_LONG_RANDOM_HEX_SECRET','GENERATE_A_DIFFERENT_LONG_RANDOM_HEX_SECRET','GENERATE_ANOTHER_LONG_RANDOM_HEX_SECRET']:
+for marker in ['GENERATE_A_LONG_RANDOM_HEX_SECRET','GENERATE_A_DIFFERENT_LONG_RANDOM_HEX_SECRET','GENERATE_ANOTHER_LONG_RANDOM_HEX_SECRET','GENERATE_AN_INDEPENDENT_LONG_RANDOM_HEX_SECRET']:
     content=content.replace(marker,secrets.token_hex(24))
-content=content.replace('DOMAIN=jasato.com','DOMAIN=localhost:8447').replace('https://jasato.com','https://localhost:8447')
+content=content.replace('DOMAIN=jasato.com','DOMAIN=localhost:8447').replace('https://jasato.com','https://localhost:8447').replace('DOMAIN=supportops-ai.jasato.com','DOMAIN=localhost:8447').replace('https://supportops-ai.jasato.com','https://localhost:8447')
 content=content.replace('ghcr.io/jaisato/supportops-ai-api:REPLACE_WITH_COMMIT_SHA','supportops-api:local').replace('ghcr.io/jaisato/supportops-ai-web:REPLACE_WITH_COMMIT_SHA','supportops-web:local')
 (scratch/'.env.production').write_text(content)
 os.chmod(scratch/'.env.production',0o600)
@@ -36,7 +36,7 @@ cd "$scratch"
 compose=(docker compose --env-file .env.production -f compose.production.yml)
 "${compose[@]}" up -d --wait postgres redis
 "${compose[@]}" run --rm migrate
-"${compose[@]}" up -d --wait --wait-timeout 180 api worker scheduler web caddy
+"${compose[@]}" up -d --wait --wait-timeout 180 api worker scheduler receiver web caddy
 for _ in $(seq 1 30); do
   if "${compose[@]}" cp caddy:/data/caddy/pki/authorities/local/root.crt ./root.crt >/dev/null 2>&1; then break; fi
   sleep 1

@@ -82,10 +82,16 @@ def seed():
                 if work.session.get(ExportRow, export_id) is None:
                     work.session.add(ExportRow(id=export_id, tenant_id=tenant, status="failed"))
             work.commit()
+        app.support.ingest(
+            actor,
+            "webhook: entrega de informes",
+            "manual/webhook",
+            "Una notificación webhook de informe generado se reintenta con clave idempotente. Verifica el recibo del receptor antes de marcarla como entregada. El informe debe estar completed y disponer de un archivo válido.",
+        )
         for document in docs:
             app.support.ingest(actor, document["title"], document["source"], document["content"])
     print(
-        "Demo cargada: dos organizaciones, cuatro usuarios, 36 documentos por organización y seis exportaciones. Contraseña: la configurada en .env."
+        "Demo cargada: dos organizaciones, ocho usuarios, 37 documentos por organización y seis exportaciones. Contraseña: la configurada en .env."
     )
 
 

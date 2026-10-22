@@ -11,3 +11,6 @@ services:
   migrate:
     build:
       args: {INSTALL_ML: "true"}
+  receiver:
+    build:
+      args: {INSTALL_ML: "true"}

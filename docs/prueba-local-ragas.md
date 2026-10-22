@@ -36,7 +36,7 @@ curl --fail --silent --show-error http://localhost:8091/api/health/ready
 
 El endpoint debe indicar `status: ok`, `provider: gemini` y `embedding: sentence-transformers`. La imagen instala PyTorch CPU y Sentence Transformers; no necesitas CUDA. En el primer arranque se descargan los pesos, con un consumo adicional de red, RAM y disco. Los procesos comparten el volumen `model_cache`.
 
-Si el arranque supera el tiempo de espera, consulta `docker compose logs --tail=80 api worker` para distinguir una descarga en curso de un error de configuración y repite el comando cuando termine. Con reranking o embeddings neuronales, utiliza siempre el override `compose.ai.yml` al reconstruir; `make up` por sí solo construye la imagen base sin ML.
+Si el arranque supera el tiempo de espera, consulta `docker compose logs --tail=80 api worker` para distinguir una descarga en curso de un error de configuración y repite el comando cuando termine. Con reranking o embeddings neuronales, `make up` (a través de `scripts/stack.py`) añade automáticamente el override `compose.ai.yml` cuando `.env` tiene modelos configurados; si invocas `docker compose` a mano, inclúyelo tú al reconstruir.
 
 ## 3. Cargar y reindexar la documentación demo
 
@@ -63,7 +63,7 @@ Si tienes uv instalado, `make check` y `make test` son la alternativa. El lanzad
 2. Comprueba que la cabecera indica Gemini. Crea un caso sobre una exportación fallida E-104 y selecciona una exportación con estado `failed`.
 3. Espera la propuesta. Esta investigación llama a Gemini; revisa la respuesta, las citas y la acción.
 4. Aprueba la propuesta. En Operaciones, comprueba la exportación completada y el contador de ejecución. En Auditoría, comprueba la decisión y su resultado.
-5. Crea otra incidencia y recházala para verificar la otra transición. Las operaciones pertenecen al simulador persistente del proyecto.
+5. Crea otra incidencia y recházala para verificar la otra transición. Los datos del ejemplo son sintéticos, pero las operaciones generan archivos CSV, mensajes y recibos HTTP persistidos. La [guía de resolución operativa](resolucion-operativa.md) recorre los cuatro perfiles y permite evaluar esos resultados con Ragas.
 
 Las pruebas automáticas de navegador se ejecutan con `make web-check` y `make e2e`. Actúan sobre el proveedor del stack: para repetir sus expectativas deterministas y evitar consumo de API, usa el stack con `SUPPORTOPS_PROVIDER=demo`. No cambies el proveedor mientras haya investigaciones pendientes.
 

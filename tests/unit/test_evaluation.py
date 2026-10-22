@@ -123,3 +123,42 @@ def test_missing_ragas_extra_has_an_installation_hint(monkeypatch):
 def test_ragas_requires_a_key_without_an_injected_client():
     with pytest.raises(DomainError, match="SUPPORTOPS_GEMINI_API_KEY"):
         RagasEvaluator(Settings(_env_file=None, gemini_api_key=""))
+
+
+def test_resolution_metrics_use_real_ragas_with_mocked_provider(ragas_client_factory):
+    from ragas.messages import AIMessage, HumanMessage
+
+    client = ragas_client_factory(
+        [
+            {"statements": ["Se ha generado un informe."]},
+            {
+                "statements": [
+                    {"statement": "Se ha generado un informe.", "reason": "Fixture", "verdict": 1}
+                ]
+            },
+            {"user_goal": "Obtener CSV", "end_state": "CSV disponible"},
+            {"reason": "El resultado coincide", "verdict": "1"},
+            {"reason": "Contexto relevante", "verdict": 1},
+            {
+                "classifications": [
+                    {"statement": "CSV disponible", "reason": "Soportado", "attributed": 1}
+                ]
+            },
+        ]
+    )
+    with RagasEvaluator(Settings(_env_file=None), client) as evaluator:
+        result = evaluator.score_resolution(
+            "Necesito el CSV",
+            "Se ha generado un informe.",
+            [Evidence("d", "Informe", "CSV disponible")],
+            [HumanMessage(content="Necesito CSV"), AIMessage(content="CSV disponible")],
+            "CSV disponible",
+            "CSV disponible",
+        )
+    assert result == {
+        "faithfulness": 1,
+        "status": "scored",
+        "agent_goal_accuracy": 1,
+        "context_precision": pytest.approx(1),
+        "context_recall": 1,
+    }

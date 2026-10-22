@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+import httpx
 import psycopg
 import structlog
 from celery import Celery
@@ -8,7 +9,7 @@ from langgraph.types import Command
 from opentelemetry import trace
 from sqlalchemy import or_, select, text
 
-from supportops.domain.model import Status, utcnow
+from supportops.domain.model import DomainError, Status, utcnow
 from supportops.infrastructure.config import settings
 from supportops.infrastructure.container import container
 from supportops.infrastructure.models import JobRow, TenantRow
@@ -30,6 +31,25 @@ celery.conf.update(
 )
 logger = structlog.get_logger()
 configure(config, "supportops-worker")
+
+# A job gives up after this many failed attempts; a transient scheduling condition
+# (the ticket's workflow lock is held by another job, or a resume arrived before the
+# analysis created its checkpoint) gets a longer budget so that a slow analysis does
+# not exhaust a resume, mark it failed and trigger a recovery nobody needed.
+MAX_ATTEMPTS = 5
+MAX_TRANSIENT_ATTEMPTS = 20
+TRANSIENT = {"WorkflowBusy", "WorkflowNotReady"}
+
+
+def describe(exc: BaseException) -> str:
+    """What gets persisted and logged about a failure: never provider payloads or credentials."""
+    if isinstance(exc, RuntimeError) and str(exc) in TRANSIENT:
+        return str(exc)
+    if isinstance(exc, DomainError):
+        return f"{type(exc).__name__}: {exc}"[:200]
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f"HTTPStatusError: {exc.response.status_code}"
+    return type(exc).__name__
 
 
 def due_jobs(app):
@@ -89,9 +109,17 @@ def run_job(app, tenant_id: str, job_id: str):
                 dsn = app.config.database_url.replace("postgresql+psycopg://", "postgresql://", 1)
                 with psycopg.connect(dsn, autocommit=True, prepare_threshold=0) as connection:
                     graph = build_workflow(app.support, PostgresSaver(connection))
-                    graph_config = {"configurable": {"thread_id": key}, "recursion_limit": 12}
+                    cycle = int(kind.split(":")[1]) if ":" in kind else 1
+                    with app.db(tenant_id) as work:
+                        current_cycle = work.tickets.get(ticket_id).cycle
+                    thread = key if cycle == 1 else f"{key}:{cycle}"
+                    graph_config = {"configurable": {"thread_id": thread}, "recursion_limit": 12}
                     state = graph.get_state(graph_config)
-                    if kind == "analyse":
+                    if cycle != current_cycle:
+                        pass  # A delayed delivery from an earlier case cycle is obsolete.
+                    elif kind.startswith("recover"):
+                        app.support.recover_failure(tenant_id, ticket_id, cycle)
+                    elif kind.startswith("analyse"):
                         if not state.values:
                             graph.invoke(
                                 {"tenant_id": tenant_id, "ticket_id": ticket_id}, graph_config
@@ -116,18 +144,32 @@ def run_job(app, tenant_id: str, job_id: str):
                     text("SELECT pg_advisory_unlock(hashtextextended(:key, 0))"), {"key": key}
                 )
     except Exception as exc:
+        transient = isinstance(exc, RuntimeError) and str(exc) in TRANSIENT
+        limit = MAX_TRANSIENT_ATTEMPTS if transient else MAX_ATTEMPTS
         with app.db(tenant_id) as work:
             job = work.session.scalar(select(JobRow).where(JobRow.id == job_id).with_for_update())
             if job and job.attempts == attempt:
-                job.status = "failed" if attempt >= 5 else "pending"
+                job.status = "failed" if attempt >= limit else "pending"
                 job.available_at = utcnow() + timedelta(seconds=min(60, 2**attempt))
-                job.error = type(exc).__name__  # Never persist provider payloads or credentials.
+                job.error = describe(exc)
                 if job.status == "failed":
                     work.audit(
                         ticket_id, "job.failed", "system", {"job_id": job_id, "error": job.error}
                     )
+                    if not kind.startswith("recover"):
+                        cycle = int(kind.split(":")[1]) if ":" in kind else 1
+                        work.enqueue(ticket_id, "recover" if cycle == 1 else f"recover:{cycle}")
                 work.commit()
-        logger.warning("job_failed", job_id=job_id, error=type(exc).__name__)
+        logger.warning(
+            "job_failed",
+            job_id=job_id,
+            tenant_id=tenant_id,
+            ticket_id=ticket_id,
+            kind=kind,
+            attempt=attempt,
+            transient=transient,
+            error=describe(exc),
+        )
         return
     with app.db(tenant_id) as work:
         job = work.session.scalar(select(JobRow).where(JobRow.id == job_id).with_for_update())

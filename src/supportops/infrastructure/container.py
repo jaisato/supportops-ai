@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from supportops.application.cases import CaseService
 from supportops.application.services import SupportService
 from supportops.infrastructure.ai import (
     CrossEncoderReranker,
@@ -29,6 +30,7 @@ class Container:
             else PassthroughReranker()
         )
         self.support = SupportService(self.db, self.analyst, self.embedder, self.reranker)
+        self.cases = CaseService(self.db)
 
 
 @lru_cache

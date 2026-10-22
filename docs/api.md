@@ -49,7 +49,7 @@ decision = client.post(f'/api/tickets/{ticket_id}/decision', json={
 decision.raise_for_status()
 ```
 
-La decisión devuelve el estado aprobado y deja una tarea de reanudación. Consulta después el ticket y `/api/exports`; `resolved` junto con la exportación `completed` y el contador `executions=1` acredita el efecto del simulador. Reenviar la misma decisión no debe crear un nuevo efecto. Para rechazar usa `decision='reject'` antes de haber aprobado.
+La decisión devuelve el estado aprobado y deja una tarea de reanudación. Consulta después el ticket y `/api/exports`; `resolved` junto con la exportación `completed` y el contador `executions=1` debe acompañarse de una descarga válida en `/api/exports/{id}/download` para acreditar el archivo generado. Reenviar la misma decisión no debe crear un nuevo efecto. Para rechazar usa `decision='reject'` antes de haber aprobado.
 
 ## Documentos
 
@@ -96,8 +96,18 @@ Se envía el PDF como cuerpo binario, no como multipart. Se aplican los límites
 | `GET/POST /api/knowledge` | Listar/ingerir documentos |
 | `POST /api/knowledge/pdf` | Ingerir PDF textual |
 | `POST /api/knowledge/search` | Recuperar cinco fragmentos |
-| `GET /api/exports` | Estado del simulador |
+| `GET/POST /api/exports` | Informes visibles / crear ejemplo como cliente |
+| `GET /api/exports/{id}/download` | CSV y cabecera X-Artifact-SHA256 |
+| `POST /api/tickets/{id}/messages` | Mensaje público o nota interna con idempotency_key UUID |
+| `POST /api/tickets/{id}/assignment` | assignee, team y priority |
+| `PATCH /api/tickets/{id}/proposal` | Editar answer/action con digest actual |
+| `POST /api/tickets/{id}/reopen` | Nueva investigación conservando historia |
+| `POST /api/tickets/{id}/confirm` | Confirmación del cliente solicitante |
+| `PUT /api/tickets/{id}/export/{export_id}` | Completar informe mientras se espera información |
+| `GET /api/team` | Miembros de la organización, solo equipo |
+| `PUT /api/team/{id}/role` | Cambio de rol, solo administrador |
+| `GET/PUT /api/settings` | Política de resolución, solo administrador |
 | `GET /api/audit` | Historial de la organización |
 | `GET /api/metrics` | Métricas agregadas de investigación |
 
-Las listas están acotadas para el MVP. No hay API pública para elegir un tenant o modificar roles. Los errores de dominio devuelven `detail`; los permisos, conflictos y referencias inexistentes usan sus códigos HTTP correspondientes. Los costes sin tarifas configuradas son `null`.
+Las listas están acotadas para el MVP. No hay API pública para elegir un tenant. El administrador puede modificar roles dentro de su organización. Los clientes solo ven sus propios casos e informes; no reciben propuestas internas, notas ni auditoría. Los errores de dominio devuelven `detail`; los permisos, conflictos y referencias inexistentes usan sus códigos HTTP correspondientes. Los costes sin tarifas configuradas son `null`.

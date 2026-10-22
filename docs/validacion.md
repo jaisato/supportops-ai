@@ -1,5 +1,28 @@
 # Evidencia de validación
 
+## Ampliación de resolución operativa — 18 de octubre de 2026
+
+Validación local sobre Ubuntu WSL2 con Docker Engine. Se conservó una copia de la base de la aplicación antes de aplicar `0002`. La actualización mantiene los casos y la auditoría anteriores; la suite usa bases temporales independientes.
+
+| Comprobación ejecutada | Resultado |
+| --- | --- |
+| `make test` | 104 tests pasados; 93,58 % de cobertura de líneas y ramas, mínimo requerido 85 % |
+| `make check` | Ruff, formato, mypy, contrato hexagonal y configuración Compose correctos |
+| Web | Typecheck, Prettier y build Next.js correctos; auditoría npm sin vulnerabilidades conocidas |
+| `make e2e` | Cinco escenarios Chromium pasados, sin reintentos en la ejecución final: cliente/agente/CSV/webhook, administrador, aprobación, rechazo y vista móvil |
+| Migración real `0001 → 0002` | Caso, auditoría y exportación histórica conservados; no se inventa archivo para una finalización simulada antigua |
+| Conversación y permisos | Aislamiento entre clientes, notas privadas excluidas del modelo, roles revocados, política vigente y digest de propuesta comprobados |
+| Recuperación | Respuesta HTTP perdida después de persistir recibo, entrega concurrente, trabajo agotado y reapertura con propuesta idéntica cubiertos por regresiones |
+| Ragas sobre dos casos del stack local | CSV y webhook: `ToolCallAccuracy=1`, estado esperado y efectos persistidos verificados; sin juez externo |
+| Docker de producción | Receptor privado incluido, HTTPS mediante CA local, disponibilidad tras restaurar PostgreSQL y marcador restaurado correctamente |
+| Dependencias opcionales de evaluación | Cero avisos inesperados; se mantienen los dos avisos únicos revisados de Ragas 0.4.3 y DiskCache 5.6.3 |
+
+Los informes regenerables de esta ampliación son `reports/resolution-tests.log`, `reports/coverage.xml`, `reports/resolution-e2e.log`, `reports/resolution-*-evaluation.json` y `reports/production-smoke.json`. Contienen evidencia local y no se versionan. La [guía operativa](resolucion-operativa.md) explica cómo repetir los recorridos y las evaluaciones.
+
+Ragas se ha ejecutado con su implementación real para las operaciones registradas. Las métricas con juez —fidelidad, objetivo y recuperación— se comprueban usando respuestas simuladas del SDK, sin consumir Gemini. No se atribuyen estas puntuaciones a la calidad de un LLM. El stack conserva la configuración local: proveedor demo y reranker CrossEncoder instalado; disponer de la clave no activa Gemini automáticamente. No se ha conectado por SSH ni desplegado Hetzner.
+
+## Evidencia histórica
+
 Validación inicial realizada el 11 de octubre de 2026 en Ubuntu 24.04 WSL2 con Docker Engine nativo. La suite Python, la arquitectura y la integración de Ragas se volvieron a comprobar el 12 de octubre. Las pruebas de embeddings con pesos reales corresponden a la entrega inicial. Esta página describe comprobaciones ejecutadas, no una certificación de producción.
 
 El 15 de octubre se volvió a validar localmente la combinación de las actualizaciones de Dependabot con Ragas: 84 tests y 94,25 % de cobertura, mypy 2.4.0, typecheck y build Docker con TypeScript 7.0.2. Sentence Transformers 6.1.0 pasó el smoke de los adaptadores reales con modelos pequeños de pesos aleatorios, sin red. Es una comprobación de compatibilidad; la prueba de calidad limitada de E5 de la tabla sigue correspondiendo al 11 de octubre.

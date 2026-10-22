@@ -5,6 +5,7 @@ from dataclasses import asdict
 from typing import Any
 
 from sqlalchemy import create_engine, delete, select, text
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, sessionmaker
 
 from supportops.domain.model import (
@@ -17,18 +18,17 @@ from supportops.domain.model import (
     Ticket,
     utcnow,
 )
+from supportops.infrastructure.cases import Cases
 from supportops.infrastructure.config import Settings
 from supportops.infrastructure.models import (
     AuditRow,
     ChunkRow,
     DocumentRow,
-    ExportRow,
     JobRow,
     MetricRow,
-    OperationRow,
-    TenantRow,
     TicketRow,
 )
+from supportops.infrastructure.operations import ReportOperations
 
 
 def proposal_from_dict(value: dict[str, Any] | None) -> Proposal | None:
@@ -55,6 +55,13 @@ def ticket_from_row(row: TicketRow) -> Ticket:
         approved_by=row.approved_by,
         revision=row.revision,
         created_at=row.created_at,
+        requester_id=row.requester_id,
+        assigned_to=row.assigned_to,
+        team=row.team,
+        priority=row.priority,
+        due_at=row.due_at,
+        cycle=row.cycle,
+        investigation=row.investigation,
     )
 
 
@@ -73,15 +80,13 @@ class Tickets:
             raise NotFound("Ticket no encontrado")
         return ticket_from_row(row)
 
-    def list(self, limit: int = 100) -> list[Ticket]:
+    def list(self, limit: int = 100, requester_id: str | None = None) -> list[Ticket]:
+        query = select(TicketRow).where(TicketRow.tenant_id == self.tenant)
+        if requester_id is not None:
+            query = query.where(TicketRow.requester_id == requester_id)
         return [
             ticket_from_row(r)
-            for r in self.session.scalars(
-                select(TicketRow)
-                .where(TicketRow.tenant_id == self.tenant)
-                .order_by(TicketRow.created_at.desc())
-                .limit(limit)
-            )
+            for r in self.session.scalars(query.order_by(TicketRow.created_at.desc()).limit(limit))
         ]
 
     def save(self, ticket: Ticket) -> None:
@@ -189,82 +194,20 @@ class Knowledge:
         ]
 
 
-class DemoOperations:
-    """A real transactional SaaS simulator; effects and receipts survive retries."""
-
-    def __init__(self, session: Session, tenant: str):
-        self.session, self.tenant = session, tenant
-
-    def facts(self, export_id: str | None) -> dict[str, str]:
-        tenant = self.session.get(TenantRow, self.tenant)
-        if tenant is None:
-            raise NotFound("Organización no encontrada")
-        facts = {"plan": tenant.plan, "export_status": "unknown"}
-        if export_id:
-            row = self.session.scalar(
-                select(ExportRow).where(
-                    ExportRow.id == export_id, ExportRow.tenant_id == self.tenant
-                )
-            )
-            if row is None:
-                raise NotFound("Exportación no encontrada")
-            facts.update(export_id=row.id, export_status=row.status)
-        return facts
-
-    def execute(self, ticket: Ticket, idempotency_key: str) -> dict[str, str]:
-        old = self.session.scalar(
-            select(OperationRow).where(
-                OperationRow.idempotency_key == idempotency_key,
-                OperationRow.tenant_id == self.tenant,
-            )
-        )
-        if old:
-            return old.result
-        assert ticket.proposal is not None
-        result = {"status": "completed", "action": str(ticket.proposal.action)}
-        if ticket.proposal.action == Action.RETRY_EXPORT:
-            row = self.session.scalar(
-                select(ExportRow)
-                .where(ExportRow.id == ticket.export_id, ExportRow.tenant_id == self.tenant)
-                .with_for_update()
-            )
-            if row is None or row.status not in {"failed", "completed"}:
-                raise Conflict("La exportación no admite un reintento")
-            if row.status == "failed":
-                row.status = "completed"
-                row.executions += 1
-            result["export_id"] = row.id
-        elif ticket.proposal.action == Action.ESCALATE:
-            result["escalation_id"] = ticket.id
-        self.session.add(
-            OperationRow(
-                tenant_id=self.tenant,
-                idempotency_key=idempotency_key,
-                ticket_id=ticket.id,
-                action=str(ticket.proposal.action),
-                result=result,
-            )
-        )
-        self.session.flush()
-        return result
-
-    def verify(self, ticket: Ticket, result: dict[str, str]) -> bool:
-        if result.get("status") != "completed":
-            return False
-        if ticket.proposal and ticket.proposal.action == Action.RETRY_EXPORT:
-            return self.facts(ticket.export_id)["export_status"] == "completed"
-        return True
-
-
 class SqlWork:
     def __init__(self, session: Session, tenant: str, config: Settings):
         self.session, self.tenant, self.config = session, tenant, config
         self.tickets = Tickets(session, tenant)
         self.knowledge = Knowledge(session, tenant)
-        self.operations = DemoOperations(session, tenant)
+        self.operations = ReportOperations(session, tenant, config)
+        self.cases = Cases(session, tenant)
 
     def enqueue(self, ticket_id: str, kind: str) -> None:
-        self.session.add(JobRow(tenant_id=self.tenant, ticket_id=ticket_id, kind=kind))
+        self.session.execute(
+            insert(JobRow)
+            .values(tenant_id=self.tenant, ticket_id=ticket_id, kind=kind)
+            .on_conflict_do_nothing(index_elements=["tenant_id", "ticket_id", "kind"])
+        )
 
     def audit(self, ticket_id: str | None, event: str, actor: str, details: dict[str, Any]) -> None:
         self.session.add(
@@ -284,6 +227,14 @@ class SqlWork:
                 proposal.input_tokens * self.config.model_input_usd_per_million
                 + proposal.output_tokens * self.config.model_output_usd_per_million
             ) / 1_000_000
+        row = self.session.scalar(select(MetricRow).where(MetricRow.ticket_id == ticket_id))
+        if row is not None:
+            row.input_tokens += proposal.input_tokens
+            row.output_tokens += proposal.output_tokens
+            row.elapsed_ms += elapsed_ms
+            if cost is not None:
+                row.cost_usd = (row.cost_usd or 0) + cost
+            return
         self.session.add(
             MetricRow(
                 tenant_id=self.tenant,

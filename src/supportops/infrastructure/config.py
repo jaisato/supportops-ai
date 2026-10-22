@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     otlp_endpoint: str = ""
     otlp_headers: str = ""
     demo_password: str = ""
+    webhook_url: str = "http://receiver:8001"
+    webhook_secret: str = ""
 
     @model_validator(mode="after")
     def validate_config(self) -> "Settings":
