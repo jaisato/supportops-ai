@@ -4,7 +4,7 @@ from datetime import timedelta
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from supportops.domain.model import DomainError, Status, utcnow
 from supportops.entrypoints.worker import due_jobs, run_job
@@ -174,3 +174,39 @@ def test_model_cannot_authorize_permission_mutation(resources, identities, expor
     resources.support.investigate(actor.tenant_id, ticket.id)
     with resources.db(actor.tenant_id) as work:
         assert work.tickets.get(ticket.id).proposal.action == Action.ESCALATE
+
+
+def test_busy_workflow_lock_does_not_consume_the_failure_budget(resources, identities):
+    """Another job holding the ticket's workflow lock is not a failure of this job.
+
+    It used to count against the five attempts: a slow analysis could exhaust a resume,
+    mark it failed and enqueue a recovery that discarded a valid approval.
+    """
+    actor = identities[0]
+    ticket = resources.support.create(actor, "Plan", "Cuota", None)
+    job = job_for(resources, actor.tenant_id, ticket.id, "analyse")
+    key = actor.tenant_id + ":" + ticket.id
+    lock = text("SELECT pg_try_advisory_lock(hashtextextended(:key, 0))")
+    unlock = text("SELECT pg_advisory_unlock(hashtextextended(:key, 0))")
+    with resources.db.engine.connect() as holder:
+        assert holder.execute(lock, {"key": key}).scalar()
+        try:
+            for attempt in range(1, 7):
+                run_job(resources, actor.tenant_id, job)
+                with resources.db(actor.tenant_id) as work:
+                    row = work.session.get(JobRow, job)
+                    assert (row.status, row.error, row.attempts) == (
+                        "pending",
+                        "WorkflowBusy",
+                        attempt,
+                    )
+                    row.available_at = utcnow() - timedelta(seconds=1)
+                    work.commit()
+        finally:
+            holder.execute(unlock, {"key": key})
+    with resources.db(actor.tenant_id) as work:
+        assert job_for(resources, actor.tenant_id, ticket.id, "recover") is None
+    run_job(resources, actor.tenant_id, job)
+    with resources.db(actor.tenant_id) as work:
+        assert work.tickets.get(ticket.id).status == Status.REVIEW
+        assert work.session.get(JobRow, job).status == "done"
