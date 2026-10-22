@@ -32,8 +32,10 @@ def create_receiver(database=None):
     application = FastAPI(title="SupportOps sample integration", docs_url=None, openapi_url=None)
 
     def authorize(token):
+        # Bytes on both sides: compare_digest raises TypeError on a non-ASCII str,
+        # which turned a bad token into a 500 instead of a 403.
         if len(db.config.webhook_secret) < 24 or not hmac.compare_digest(
-            token, db.config.webhook_secret
+            token.encode(), db.config.webhook_secret.encode()
         ):
             raise HTTPException(403, "Integración no autorizada")
 
