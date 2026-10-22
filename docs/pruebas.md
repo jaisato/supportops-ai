@@ -62,7 +62,7 @@ Una cifra alta no prueba calidad del LLM, seguridad exhaustiva ni capacidad de c
 
 ## GitHub Actions
 
-`ci.yml` se ejecuta en pull request, al hacer push a `codex/initial-implementation` y mediante `workflow_dispatch`. En una PR se ejecutan `quality` e `integration`, incluyendo las regresiones de resolución y navegador. `optional-ml` conserva su ejecución en la rama predeterminada y en lanzamientos manuales. No se necesitan claves de Gemini para estos checks.
+`ci.yml` se ejecuta en pull request, al hacer push a `codex/initial-implementation` y mediante `workflow_dispatch`. En una PR se ejecuta `quality`; `integration` (regresiones de resolución y navegador incluidas) y `optional-ml` se omiten para reducir el coste y se ejecutan en la rama predeterminada y en lanzamientos manuales. Una PR verde por sí sola acredita las comprobaciones rápidas; reproduce la integración en local (`make up`, `make seed`, `make test`, `make e2e`) o lanza el workflow a mano antes de fusionar cambios que la afecten. No se necesitan claves de Gemini para estos checks.
 
 Sus jobs:
 
