@@ -4,6 +4,8 @@
 
 El repositorio contiene Compose de producción, proxy HTTPS, imágenes seleccionadas por commit, migración, copia previa, despliegue por SSH y restauración. El entorno necesita una dirección o alias SSH autorizado, acceso a las imágenes privadas y control del DNS de `supportops-ai.jasato.com`.
 
+El [plan de operación pública](plan-operacion-publica.md) ordena el trabajo pendiente y sus criterios de aceptación. Esta guía describe cómo ejecutar el despliegue cuando se prepare el servidor; no acredita que el VPS ni el HTTPS público estén activos.
+
 Antes del primer despliegue, conecta al VPS y comprueba sistema, disco, RAM, servicios y puertos:
 
 ```bash
@@ -68,7 +70,7 @@ En un servidor nuevo, crea primero el directorio para el usuario de despliegue c
 
 ## Publicar y desplegar
 
-En GitHub, ejecuta **Publish Docker images** desde el commit/rama que quieras publicar. Antes debe haber terminado satisfactoriamente **CI** para ese SHA. La publicación usa `GITHUB_TOKEN` con `packages:write` y produce:
+En GitHub, ejecuta **Publish Docker images** desde la rama principal **`codex/initial-implementation`**. Publica el SHA seleccionado por ese lanzamiento. Antes debe haber terminado la última **CI** de ese SHA en la rama principal, con los tres jobs `quality`, `integration` y `optional-ml` completados con éxito. Una PR verde con jobs omitidos no permite publicar. El workflow identifica su job como `publish-base` o `publish-ml`, usa `GITHUB_TOKEN` con `packages:write` y produce:
 
 ```text
 ghcr.io/jaisato/supportops-ai-api:<sha>
@@ -83,7 +85,7 @@ Con la configuración preparada y confianza SSH comprobada:
 bash scripts/remote-deploy.sh usuario@IP_DEL_VPS /opt/supportops-ai SHA_COMPLETO false
 ```
 
-El cuarto argumento es `true` si se publicó la variante ML. La dirección `usuario@IP_DEL_VPS` es un marcador que debes sustituir por el destino real. El script valida los argumentos, exige la clave conocida del servidor, copia únicamente manifiestos/scripts y ejecuta el despliegue remoto.
+El cuarto argumento es `true` si se publicó la variante ML. La dirección `usuario@IP_DEL_VPS` es un marcador que debes sustituir por el destino real. El script valida los argumentos, exige la clave conocida del servidor, copia únicamente manifiestos/scripts y ejecuta el despliegue remoto. Esta vía manual no consulta Actions: antes comprueba el SHA y la variante con `scripts/release-gate.py --published --install-ml true` (o `false`), incluyendo `--repository` y `--sha` como en [Pruebas](pruebas.md#github-actions), y usa un checkout de esa misma revisión para copiar los scripts correctos. `--check` del script SSH solo valida configuración; no demuestra una release publicada.
 
 En el servidor también se puede ejecutar directamente:
 
@@ -124,7 +126,9 @@ Crea o selecciona el environment **production** y configura:
 | Variable | `PRODUCTION_SSH_TARGET` | `usuario@host` autorizado |
 | Variable | `PRODUCTION_PATH` | `/opt/supportops-ai` |
 
-No confíes en un `ssh-keyscan` sin contrastar la huella con el servidor. Configura los revisores y reglas de ramas del environment según las opciones de tu plan de GitHub. Ejecuta **Deploy to Hetzner** con `image_sha` completo y la variante publicada. No hay despliegue automático por cada push.
+No confíes en un `ssh-keyscan` sin contrastar la huella con el servidor. Configura los revisores y reglas de ramas del environment según las opciones de tu plan de GitHub. Ejecuta **Deploy to Hetzner** desde `codex/initial-implementation`, con `image_sha` completo y la variante publicada. El control exige historial en la rama principal, CI completa y una publicación con el job correspondiente a la variante; después comprueba que las imágenes API/web existan en GHCR. Solo entonces configura SSH y ejecuta los scripts de la revisión seleccionada. Las publicaciones anteriores al control de variantes no habilitan este despliegue; publica una nueva release desde la rama principal con el workflow actualizado. No hay despliegue automático por cada push.
+
+Los digests de API/web y la variante quedan en el resumen de **Publish Docker images**. El despliegue todavía utiliza tags por SHA; la fijación por digest y la conservación de un manifiesto de release forman parte del [plan pendiente](plan-operacion-publica.md#fase-1-release-reproducible-y-evaluación).
 
 ## Copias, restauración y rollback
 

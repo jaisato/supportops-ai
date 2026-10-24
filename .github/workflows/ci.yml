@@ -25,6 +25,10 @@ jobs:
       - run: uv run ruff format --check src tests scripts migrations
       - run: uv run mypy
       - run: uv run lint-imports
+      - name: Validate GitHub workflows
+        run: make workflows-check
+      - name: Release gates and SSH configuration (no network mutations)
+        run: uv run --frozen pytest tests/unit/test_release_gate.py tests/unit/test_deployment_config.py
       - run: uv run pip-audit
       - name: Audit Ragas dependencies with reviewed version-specific exceptions
         run: make audit-evals
@@ -40,6 +44,7 @@ jobs:
         working-directory: web
 
   integration:
+    # Cost policy: full validation on the default branch and explicit dispatches.
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -69,7 +74,7 @@ jobs:
       - name: Build and exercise the isolated Ragas image without a paid API
         run: |
           docker compose -f compose.yml -f compose.eval.yml build evaluation
-          docker run --rm --network none --read-only --tmpfs /tmp supportops-evaluation:local python -c "import os; from ragas.metrics.collections import Faithfulness; assert os.environ['RAGAS_DO_NOT_TRACK'] == 'true'; print(Faithfulness.__module__)"
+          docker run --rm --network none --read-only --tmpfs /tmp supportops-evaluation:local python -c "import os; from ragas.metrics.collections import Faithfulness, ToolCallAccuracy, AgentGoalAccuracyWithReference, ContextPrecision, ContextRecall; assert os.environ['RAGAS_DO_NOT_TRACK'] == 'true'; print('Ragas: response, retrieval and operations imports OK')"
       - name: Production topology, local TLS and actual backup/restore
         run: bash scripts/smoke-production.sh
       - name: Docker logs on failure

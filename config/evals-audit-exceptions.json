@@ -6,7 +6,7 @@
       "package": "ragas",
       "version": "0.4.3",
       "ids": ["PYSEC-2026-3046", "CVE-2026-6587", "GHSA-95ww-475f-pr4f"],
-      "reason": "Only collections.Faithfulness text scoring is called. No multimodal metric or URL/file preprocessing. Regression rejects unexpected networking.",
+      "reason": "Only text Faithfulness, AgentGoalAccuracyWithReference, ContextPrecision and ContextRecall plus structured ToolCallAccuracy are used. No multimodal metric or URL/file preprocessing. Regression rejects unexpected networking.",
       "source": "https://github.com/advisories/GHSA-95ww-475f-pr4f"
     },
     {

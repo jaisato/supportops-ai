@@ -66,13 +66,40 @@ Una cifra alta no prueba calidad del LLM, seguridad exhaustiva ni capacidad de c
 
 Sus jobs:
 
-1. **quality:** entorno uv bloqueado, Ruff, formato, mypy, límites de importación, pip-audit estricto del entorno base y auditoría del extra `evals` con excepciones versionadas; Node 24, TypeScript, Prettier y npm audit.
+1. **quality:** entorno uv bloqueado, Ruff, formato, mypy, límites de importación, `actionlint` sobre todos los workflows, regresiones de los controles de release/SSH sin mutaciones de red, pip-audit estricto del entorno base y auditoría del extra `evals` con excepciones versionadas; Node 24, TypeScript, Prettier y npm audit.
 2. **integration:** construye el stack, carga datos, ejecuta pytest con cobertura mínima, Playwright, diagnóstico demo de 50 casos, construcción de la imagen Ragas y la prueba aislada de producción. Publica los informes como artefactos durante 14 días y recoge logs al fallar.
 3. **optional-ml:** usa las mismas acciones de Buildx y construcción que producción, con `push: false`, para construir el extra `ml`. Ejecuta `scripts/smoke-ml.py` con red deshabilitada, filesystem de solo lectura y sin privilegios. Los modelos pequeños se generan dentro de `/tmp`; el resultado verifica compatibilidad de APIs, no calidad de búsqueda ni de Gemini.
 
 `make test-ml` reproduce el tercer job en Docker. `python3 scripts/smoke-model-cache.py supportops-api:local` reproduce la regresión de concurrencia tras construir la imagen API. Solo elimina los contenedores y volúmenes temporales que crea. El directorio de caché de la imagen queda vacío y pertenece al usuario de runtime; Hugging Face crea sus subdirectorios al usarlos. Así se evita que Docker intente copiar simultáneamente el mismo subdirectorio a un volumen nuevo.
 
-`images.yml` publica imágenes privadas en GHCR solo después de encontrar una CI satisfactoria para el mismo SHA. Incluye provenance y SBOM. La imagen API opcional con ML usa sufijo `-ml`. `deploy.yml` exige un SHA completo y una publicación satisfactoria; usa el environment `production`, acceso SSH preconfigurado y comprobación estricta de la clave del host. Ambos son manuales para separar validar, publicar y desplegar.
+`images.yml` y `deploy.yml` usan `scripts/release-gate.py`. Consulta GitHub mediante `gh api`, pagina ejecuciones y jobs, y falla si no puede verificar los datos. Exige:
+
+- Lanzamiento desde la rama principal, actualmente `codex/initial-implementation`, y SHA completo perteneciente a su historial.
+- Última CI de ese SHA en la rama principal, con evento `push` o `workflow_dispatch`, finalizada satisfactoriamente. Una ejecución de PR no sirve como evidencia de release.
+- `quality`, `integration` y `optional-ml` completados con éxito en ese intento. Los jobs omitidos, ausentes o duplicados no cuentan. Si se reejecuta una CI, usa **Re-run all jobs** para conservar evidencia completa del intento.
+- Para desplegar: publicación satisfactoria de ese SHA con el job `publish-base` o `publish-ml`, según la variante pedida. Un intento posterior fallido de la misma variante bloquea el despliegue. Las publicaciones antiguas sin este nombre de variante no se aceptan como evidencia: se necesita una nueva release desde la rama principal con el workflow actualizado.
+
+La publicación incorpora provenance, SBOM, etiqueta OCI de revisión y digests en el resumen de Actions. La imagen API opcional usa sufijo `-ml`. El despliegue comprueba además los manifiestos de ambas imágenes en GHCR antes de configurar SSH; utiliza manifiestos y scripts del SHA que se desplegará y el environment `production`. Ambos workflows siguen siendo manuales.
+
+Para reproducir las comprobaciones rápidas sin publicar ni conectar al VPS:
+
+```bash
+make workflows-check
+uv run --frozen pytest tests/unit/test_release_gate.py tests/unit/test_deployment_config.py
+python3 scripts/release-gate.py --repository jaisato/supportops-ai \
+  --sha b5492384b721137f2f4a812c0bda700653901683
+```
+
+El último comando requiere autenticación de `gh` con lectura del repositorio y Actions; solo consulta GitHub. Para comprobar una release publicada, añade `--published --install-ml true` o `false`. Las pruebas unitarias simulan las respuestas de GitHub y cubren SHA/rama incorrectos, CI incompleta, reintentos fallidos, paginación y variantes. `make workflows-check` usa la [imagen oficial de actionlint 1.7.12](https://github.com/rhysd/actionlint/releases/tag/v1.7.12); el contenedor analiza YAML, expresiones y shell sin red. La primera descarga de esa imagen sí necesita acceso al registro.
+
+Antes de fusionar cambios que afecten al flujo completo, se puede lanzar la integración manual sobre la rama de la PR, conservando la política de gasto:
+
+```bash
+gh workflow run ci.yml --ref NOMBRE_DE_LA_RAMA
+gh run list --workflow ci.yml --branch NOMBRE_DE_LA_RAMA
+```
+
+No publiques hasta que la CI del commit fusionado en la rama principal también haya terminado. La CI manual de la rama de la PR sirve para la revisión; la de la rama principal acredita el SHA de release. Las protecciones de rama y revisores del environment deben configurarse en GitHub según el plan contratado; un fichero YAML no acredita que estén habilitadas.
 
 Los tests usan el paquete Ragas instalado y su algoritmo real; solo se simula la llamada externa a Gemini. No necesitan secretos de proveedor en CI. `make audit-evals` falla ante avisos no contemplados o corregibles; las dos excepciones revisadas se describen en [IA y evaluación](ia-y-evaluacion.md).
 

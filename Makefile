@@ -1,4 +1,4 @@
-.PHONY: configure up down seed check test e2e logs backup test-docker check-docker web-check test-ml evaluate evaluate-ragas evaluate-baseline evaluate-docker audit-evals
+.PHONY: configure up down seed check test e2e logs backup test-docker check-docker web-check workflows-check test-ml evaluate evaluate-ragas evaluate-baseline evaluate-docker audit-evals
 EVAL_LIMIT ?= 5
 configure:
 	python3 scripts/configure.py
@@ -33,6 +33,9 @@ check-docker:
 	docker compose config --quiet
 web-check:
 	docker run --rm --user $$(id -u):$$(id -g) -e npm_config_cache=/tmp/npm -v "$(CURDIR)/web:/work" -w /work node:24-bookworm-slim sh -c 'npm ci && npm run typecheck && npm run format:check && npm audit --audit-level=high'
+workflows-check:
+	docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+		-v "$(CURDIR):/repo:ro" -w /repo rhysd/actionlint:1.7.12 -color .github/workflows/*.yml
 test-ml:
 	docker build --build-arg INSTALL_ML=true --target base -t supportops-ml:local .
 	docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \

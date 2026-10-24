@@ -52,6 +52,17 @@ make seed
 
 El repositorio es privado: autentícate con una cuenta autorizada. Mantén el checkout en `/home/...`, no en `/mnt/c/...`, para las operaciones frecuentes de disco. La ruta Linux permite trabajar desde un IDE de Windows mediante su integración WSL.
 
+La rama principal en GitHub se llama `codex/initial-implementation`. Para actualizar una instalación con el árbol de trabajo limpio:
+
+```bash
+git switch codex/initial-implementation
+git pull --ff-only origin codex/initial-implementation
+make up
+curl --fail http://localhost:8091/api/health/ready
+```
+
+`git pull` actualiza los ficheros; `make up` reconstruye y recrea los servicios. Un contenedor iniciado antes del pull conserva su código anterior. La configuración `.env`, la base de datos y los volúmenes de modelos se conservan. La API está instalada en el entorno Python de la imagen; no se debe buscar el código en `/app/src` para comprobar su versión. El modo demo no cambia a Gemini por tener una clave configurada.
+
 La configuración usa puertos locales 3010, 8091, 55439 y 56389 para evitar los habituales 3000/8000/5432/6379. Si cambias `WEB_PORT`, cambia también `SUPPORTOPS_PUBLIC_ORIGIN`. Si cambias secretos de PostgreSQL después de inicializar el volumen, debes rotar también la contraseña del rol: editar `.env` no actualiza automáticamente los usuarios existentes.
 
 El primer build necesita Internet para imágenes y paquetes. El modo demo no descarga modelos ni usa una API de pago. Reserva espacio para las capas Docker y los informes; los extras de ML descargan además PyTorch CPU y pesos del modelo.
@@ -84,7 +95,7 @@ make evaluate-baseline
 ## 5. Diagnóstico
 
 - **API no saludable:** `docker compose logs --tail=100 migrate api postgres redis`. La migración debe terminar con código cero antes de arrancar la API.
-- **Caso en investigación:** consulta worker y scheduler. La entrega de trabajos se realiza cada cinco segundos. Tras cinco fallos se prepara un escalado pendiente de autorización. El supervisor también puede reintentar el trabajo desde el detalle.
+- **Caso en investigación:** consulta worker y scheduler. La entrega de trabajos se realiza cada cinco segundos. El límite de intentos es cinco para fallos ordinarios y veinte ante `WorkflowBusy` o `WorkflowNotReady`, con espera creciente hasta 60 segundos. Al agotarlo se prepara un escalado pendiente de autorización. El supervisor también puede reintentar el trabajo desde el detalle. Véase [recuperación](arquitectura.md#transacciones-y-recuperación).
 - **403 al enviar formularios:** comprueba el origen configurado, la cookie de sesión y el token CSRF. Usa siempre el mismo hostname en el navegador; `localhost` y `127.0.0.1` son orígenes distintos.
 - **Documentos sin resultados después de cambiar embeddings:** vuelve a indexar. La consulta filtra por el identificador del espacio vectorial.
 - **Puertos ocupados:** cambia los cuatro puertos en `.env` si hace falta. No detengas otros proyectos para liberar puertos sin revisar su uso.

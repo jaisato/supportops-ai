@@ -50,7 +50,7 @@ Desde el informe generado, pulsa **Solicitar entrega a la integración**. El age
 
 El secreto del receptor se configura en el servidor; el modelo y los usuarios no eligen URLs ni credenciales. Es una integración local de ejemplo, no una conexión con un SaaS comercial.
 
-Si se pierde la respuesta después de aceptar la entrega, el reintento recupera el mismo recibo. Una transacción de PostgreSQL no puede deshacer una petición HTTP: la idempotencia y la lectura del recibo resuelven ese límite explícitamente. Si cinco intentos no permiten verificar el resultado, se guarda un trabajo de recuperación en la outbox. Este prepara una nueva propuesta de escalado, pendiente de autorización; no afirma que una operación de resultado incierto no haya ocurrido.
+Si se pierde la respuesta después de aceptar la entrega, el reintento recupera el mismo recibo. Una transacción de PostgreSQL no puede deshacer una petición HTTP: la idempotencia y la lectura del recibo resuelven ese límite explícitamente. Los fallos ordinarios tienen un límite de cinco intentos; los marcadores transitorios de bloqueo o checkpoint pendiente amplían el límite a veinte, como describe [la recuperación](arquitectura.md#transacciones-y-recuperación). Al agotarse el límite, se guarda un trabajo de recuperación en la outbox. Este prepara una nueva propuesta de escalado, pendiente de autorización; no afirma que una operación de resultado incierto no haya ocurrido.
 
 ## Información incompleta y escalado
 

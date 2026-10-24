@@ -4,6 +4,8 @@ Un centro de operaciones de soporte que investiga incidencias, consulta document
 
 El producto permite demostrar ingeniería de IA aplicada: recuperación híbrida, salida estructurada del modelo, autorización independiente del LLM, procesos duraderos, aislamiento de organizaciones, idempotencia, evaluación y operación con Docker.
 
+La rama principal del repositorio privado es **[`codex/initial-implementation`](https://github.com/jaisato/supportops-ai/tree/codex/initial-implementation)**. La [PR #28](https://github.com/jaisato/supportops-ai/pull/28), con los flujos de resolución y sus correcciones de revisión, se fusionó en `b549238`. La [evidencia fechada](docs/validacion.md) distingue validación local, CI y despliegue. El [plan de operación pública](docs/plan-operacion-publica.md) recoge lo que falta para servir `supportops-ai.jasato.com` en Hetzner.
+
 ## Arranque en Ubuntu WSL2
 
 Requisitos: Ubuntu 24.04 en WSL2, Docker Engine nativo con Compose, Git, Python 3 y Make. La instalación completa está en [WSL2 y desarrollo](docs/desarrollo.md). El código y los volúmenes deben estar en el filesystem Linux, por ejemplo `~/projects/supportops-ai`.
@@ -107,13 +109,14 @@ deploy/            # Caddy e inicialización PostgreSQL
 make test-docker       # Unitarias + PostgreSQL/Redis reales, cobertura >=85 %
 make check-docker      # Ruff, mypy del núcleo e import-linter
 make web-check         # Node 24 en Docker: tipos, formato y auditoría npm
+make workflows-check   # actionlint: sintaxis, expresiones y shell de GitHub Actions
 make e2e               # Chromium real contra el stack levantado y con seed
 bash scripts/smoke-production.sh  # HTTPS local + backup y restauración aislados
 ```
 
 Para `make e2e`, ejecuta `make web-check` una vez para instalar las dependencias de Playwright. Los informes están en `reports/htmlcov/index.html`, `reports/coverage.xml` y `web/playwright-report/index.html`. [Pruebas y CI](docs/pruebas.md) explica qué comprueba cada nivel, cómo reproducir fallos y qué no acredita la cobertura.
 
-GitHub Actions ejecuta comprobaciones estáticas, auditorías de dependencias, construcción Docker, pruebas con cobertura, navegador, evaluación de demo y la topología de producción. La publicación en GHCR y el despliegue son workflows manuales separados y comprueban que existe una CI satisfactoria para el commit seleccionado.
+En las PR, GitHub Actions ejecuta `quality`: comprobaciones estáticas, auditorías, validación de workflows y regresiones del control de publicación/despliegue. Para conservar la política de gasto, `integration` y `optional-ml` se ejecutan en la rama principal o mediante lanzamiento manual; incluyen Docker, cobertura, navegador, evaluación demo y la topología de producción. Publicar exige los tres jobs satisfactorios en la última CI completa del mismo SHA de la rama principal. Desplegar exige además la publicación de la variante base/ML solicitada y que ambas imágenes sigan disponibles en GHCR. Los dos workflows son manuales.
 
 ## Evaluación con Ragas
 
@@ -145,6 +148,7 @@ Los resultados de Ragas se guardan en `reports/ragas.json`, con versión, modelo
 - [IA, evaluaciones y límites del corpus](docs/ia-y-evaluacion.md)
 - [Prueba local paso a paso con Gemini, reranking y Ragas](docs/prueba-local-ragas.md)
 - [Tests, cobertura y GitHub Actions](docs/pruebas.md)
+- [Plan para completar la operación del servicio público](docs/plan-operacion-publica.md)
 - [Producción, copias, restauración y operación](docs/produccion.md)
 - [Decisiones técnicas y documentación oficial](docs/decisiones.md)
 - [Recorrido de la API](docs/api.md)
