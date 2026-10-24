@@ -70,7 +70,7 @@ En un servidor nuevo, crea primero el directorio para el usuario de despliegue c
 
 ## Publicar y desplegar
 
-En GitHub, ejecuta **Publish Docker images** desde la rama principal **`codex/initial-implementation`**. Publica el SHA seleccionado por ese lanzamiento. Antes debe haber terminado la última **CI** de ese SHA en la rama principal, con los tres jobs `quality`, `integration` y `optional-ml` completados con éxito. Una PR verde con jobs omitidos no permite publicar. El workflow identifica su job como `publish-base` o `publish-ml`, usa `GITHUB_TOKEN` con `packages:write` y produce:
+En GitHub, ejecuta **Publish Docker images** desde la rama principal **`master`**. Publica el SHA seleccionado por ese lanzamiento. Antes debe haber terminado la última **CI** de ese SHA en la rama principal, con los tres jobs `quality`, `integration` y `optional-ml` completados con éxito. Una PR verde con jobs omitidos no permite publicar. El workflow identifica su job como `publish-base` o `publish-ml`, usa `GITHUB_TOKEN` con `packages:write` y produce:
 
 ```text
 ghcr.io/jaisato/supportops-ai-api:<sha>
@@ -126,7 +126,7 @@ Crea o selecciona el environment **production** y configura:
 | Variable | `PRODUCTION_SSH_TARGET` | `usuario@host` autorizado |
 | Variable | `PRODUCTION_PATH` | `/opt/supportops-ai` |
 
-No confíes en un `ssh-keyscan` sin contrastar la huella con el servidor. Configura los revisores y reglas de ramas del environment según las opciones de tu plan de GitHub. Ejecuta **Deploy to Hetzner** desde `codex/initial-implementation`, con `image_sha` completo y la variante publicada. El control exige historial en la rama principal, CI completa y una publicación con el job correspondiente a la variante; después comprueba que las imágenes API/web existan en GHCR. Solo entonces configura SSH y ejecuta los scripts de la revisión seleccionada. Las publicaciones anteriores al control de variantes no habilitan este despliegue; publica una nueva release desde la rama principal con el workflow actualizado. No hay despliegue automático por cada push.
+No confíes en un `ssh-keyscan` sin contrastar la huella con el servidor. Configura los revisores y reglas de ramas del environment según las opciones de tu plan de GitHub. Ejecuta **Deploy to Hetzner** desde `master`, con `image_sha` completo y la variante publicada. El control exige historial en la rama principal, CI completa y una publicación con el job correspondiente a la variante; después comprueba que las imágenes API/web existan en GHCR. Solo entonces configura SSH y ejecuta los scripts de la revisión seleccionada. Las publicaciones anteriores al control de variantes no habilitan este despliegue; publica una nueva release desde la rama principal con el workflow actualizado. No hay despliegue automático por cada push.
 
 Los digests de API/web y la variante quedan en el resumen de **Publish Docker images**. El despliegue todavía utiliza tags por SHA; la fijación por digest y la conservación de un manifiesto de release forman parte del [plan pendiente](plan-operacion-publica.md#fase-1-release-reproducible-y-evaluación).
 

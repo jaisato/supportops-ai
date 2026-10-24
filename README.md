@@ -4,7 +4,7 @@ Un centro de operaciones de soporte que investiga incidencias, consulta document
 
 El producto permite demostrar ingeniería de IA aplicada: recuperación híbrida, salida estructurada del modelo, autorización independiente del LLM, procesos duraderos, aislamiento de organizaciones, idempotencia, evaluación y operación con Docker.
 
-La rama principal del repositorio privado es **[`codex/initial-implementation`](https://github.com/jaisato/supportops-ai/tree/codex/initial-implementation)**. La [PR #28](https://github.com/jaisato/supportops-ai/pull/28), con los flujos de resolución y sus correcciones de revisión, se fusionó en `b549238`. La [evidencia fechada](docs/validacion.md) distingue validación local, CI y despliegue. El [plan de operación pública](docs/plan-operacion-publica.md) recoge lo que falta para servir `supportops-ai.jasato.com` en Hetzner.
+La rama principal del repositorio privado es **[`master`](https://github.com/jaisato/supportops-ai/tree/master)**; su referencia remota local es `origin/master`. Las nuevas ramas `codex/...` parten de `origin/master` y las PR se fusionan en `master`, como explica el [ciclo de desarrollo](docs/desarrollo.md#4-ciclo-de-trabajo). La [evidencia fechada](docs/validacion.md) distingue validación local, CI y despliegue. El [plan de operación pública](docs/plan-operacion-publica.md) recoge lo que falta para servir `supportops-ai.jasato.com` en Hetzner.
 
 ## Arranque en Ubuntu WSL2
 

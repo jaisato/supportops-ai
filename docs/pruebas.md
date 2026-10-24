@@ -62,7 +62,7 @@ Una cifra alta no prueba calidad del LLM, seguridad exhaustiva ni capacidad de c
 
 ## GitHub Actions
 
-`ci.yml` se ejecuta en pull request, al hacer push a `codex/initial-implementation` y mediante `workflow_dispatch`. En una PR se ejecuta `quality`; `integration` (regresiones de resolución y navegador incluidas) y `optional-ml` se omiten para reducir el coste y se ejecutan en la rama predeterminada y en lanzamientos manuales. Una PR verde por sí sola acredita las comprobaciones rápidas; reproduce la integración en local (`make up`, `make seed`, `make test`, `make e2e`) o lanza el workflow a mano antes de fusionar cambios que la afecten. No se necesitan claves de Gemini para estos checks.
+`ci.yml` se ejecuta en pull request, al hacer push a `master` y mediante `workflow_dispatch`. En una PR se ejecuta `quality`; `integration` (regresiones de resolución y navegador incluidas) y `optional-ml` se omiten para reducir el coste y se ejecutan en la rama predeterminada y en lanzamientos manuales. Una PR verde por sí sola acredita las comprobaciones rápidas; reproduce la integración en local (`make up`, `make seed`, `make test`, `make e2e`) o lanza el workflow a mano antes de fusionar cambios que la afecten. No se necesitan claves de Gemini para estos checks.
 
 Sus jobs:
 
@@ -74,7 +74,7 @@ Sus jobs:
 
 `images.yml` y `deploy.yml` usan `scripts/release-gate.py`. Consulta GitHub mediante `gh api`, pagina ejecuciones y jobs, y falla si no puede verificar los datos. Exige:
 
-- Lanzamiento desde la rama principal, actualmente `codex/initial-implementation`, y SHA completo perteneciente a su historial.
+- Lanzamiento desde la rama principal, actualmente `master`, y SHA completo perteneciente a su historial.
 - Última CI de ese SHA en la rama principal, con evento `push` o `workflow_dispatch`, finalizada satisfactoriamente. Una ejecución de PR no sirve como evidencia de release.
 - `quality`, `integration` y `optional-ml` completados con éxito en ese intento. Los jobs omitidos, ausentes o duplicados no cuentan. Si se reejecuta una CI, usa **Re-run all jobs** para conservar evidencia completa del intento.
 - Para desplegar: publicación satisfactoria de ese SHA con el job `publish-base` o `publish-ml`, según la variante pedida. Un intento posterior fallido de la misma variante bloquea el despliegue. Las publicaciones antiguas sin este nombre de variante no se aceptan como evidencia: se necesita una nueva release desde la rama principal con el workflow actualizado.
@@ -86,11 +86,12 @@ Para reproducir las comprobaciones rápidas sin publicar ni conectar al VPS:
 ```bash
 make workflows-check
 uv run --frozen pytest tests/unit/test_release_gate.py tests/unit/test_deployment_config.py
+git fetch origin
 python3 scripts/release-gate.py --repository jaisato/supportops-ai \
-  --sha b5492384b721137f2f4a812c0bda700653901683
+  --sha "$(git rev-parse origin/master)"
 ```
 
-El último comando requiere autenticación de `gh` con lectura del repositorio y Actions; solo consulta GitHub. Para comprobar una release publicada, añade `--published --install-ml true` o `false`. Las pruebas unitarias simulan las respuestas de GitHub y cubren SHA/rama incorrectos, CI incompleta, reintentos fallidos, paginación y variantes. `make workflows-check` usa la [imagen oficial de actionlint 1.7.12](https://github.com/rhysd/actionlint/releases/tag/v1.7.12); el contenedor analiza YAML, expresiones y shell sin red. La primera descarga de esa imagen sí necesita acceso al registro.
+El último comando requiere autenticación de `gh` con lectura del repositorio y Actions; solo consulta GitHub. Debe haber terminado la CI completa del SHA consultado en `master`. Las ejecuciones históricas asociadas al nombre anterior de la rama no sustituyen esa evidencia. Para comprobar una release publicada, añade `--published --install-ml true` o `false`. Las pruebas unitarias simulan las respuestas de GitHub y cubren SHA/rama incorrectos, CI incompleta, reintentos fallidos, paginación y variantes. `make workflows-check` usa la [imagen oficial de actionlint 1.7.12](https://github.com/rhysd/actionlint/releases/tag/v1.7.12); el contenedor analiza YAML, expresiones y shell sin red. La primera descarga de esa imagen sí necesita acceso al registro.
 
 Antes de fusionar cambios que afecten al flujo completo, se puede lanzar la integración manual sobre la rama de la PR, conservando la política de gasto:
 

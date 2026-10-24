@@ -12,7 +12,7 @@ Sobre la implementación fusionada de `b549238`, esta actualización incorpora c
 | `make workflows-check` | actionlint 1.7.12: los tres workflows válidos, incluido shellcheck |
 | Auditorías del 24/10 | Entorno base sin vulnerabilidades conocidas; extra `evals` sin avisos inesperados, conservando únicamente las dos excepciones revisadas |
 | Web del 24/10 | TypeScript y Prettier correctos; auditoría npm con cero vulnerabilidades tras actualizar Next.js a 16.4.3 |
-| Consulta real de GitHub | El control identifica `codex/initial-implementation`, SHA `b549238` y CI completa `39720696368`; no publica ni despliega |
+| Consulta real de GitHub | Antes del cambio de nombre de la rama, el control identificó `codex/initial-implementation`, SHA `b549238` y CI completa `39720696368`; no publica ni despliega |
 | Documentación | Enlaces locales comprobados; versiones y límites cotejados con código y lockfile |
 
 Los tests de scripts no se añaden al denominador de cobertura de `src/supportops`; por eso los 28 casos nuevos no alteran el porcentaje. El script de release funciona con `gh` 2.45 de Ubuntu 24.04 y pagina mediante JSONL sin depender de `--slurp`. El informe regenerable local es `reports/docs-ci-tests.log`. La CI remota del 22/10 descrita debajo pertenece al código base; no se presenta como ejecución de estos nuevos workflows.
@@ -23,7 +23,7 @@ La [auditoría posterior de la web](https://github.com/jaisato/supportops-ai/act
 
 ## Implementación fusionada — 22 de octubre de 2026
 
-La [PR #28](https://github.com/jaisato/supportops-ai/pull/28) se fusionó en `b5492384b721137f2f4a812c0bda700653901683`, rama principal **`codex/initial-implementation`**. La [CI 39720696368](https://github.com/jaisato/supportops-ai/actions/runs/39720696368), disparada por el push de ese SHA, terminó con `quality`, `integration` y `optional-ml` satisfactorios. Resultado contrastado de nuevo el 24/10, incluyendo logs de los jobs:
+La [PR #28](https://github.com/jaisato/supportops-ai/pull/28) se fusionó en `b5492384b721137f2f4a812c0bda700653901683`, en la rama principal que entonces se llamaba **`codex/initial-implementation`** (ahora `master`). La [CI 39720696368](https://github.com/jaisato/supportops-ai/actions/runs/39720696368), disparada por el push de ese SHA, terminó con `quality`, `integration` y `optional-ml` satisfactorios. Resultado contrastado de nuevo el 24/10, incluyendo logs de los jobs:
 
 | Comprobación remota | Resultado |
 | --- | --- |

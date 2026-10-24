@@ -4,7 +4,7 @@ Fecha de planificación: 24 de octubre de 2026. Destino previsto: Ubuntu 24.04 e
 
 ## Punto de partida
 
-La rama principal de GitHub es `codex/initial-implementation`. La PR #28 está fusionada en `b549238`. Los flujos de cliente, agente, supervisor y administrador, CSV persistido, recibos HTTP, recuperación, autorización y evaluación con Ragas están implementados. Véanse [producto](resolucion-operativa.md), [arquitectura](arquitectura.md) y [evidencia](validacion.md).
+La rama principal de GitHub es `master`. La PR #28 está fusionada en `b549238`. Los flujos de cliente, agente, supervisor y administrador, CSV persistido, recibos HTTP, recuperación, autorización y evaluación con Ragas están implementados. Véanse [producto](resolucion-operativa.md), [arquitectura](arquitectura.md) y [evidencia](validacion.md).
 
 Hay Compose de producción, Caddy, migraciones, dump/restauración y despliegue SSH manual. La CI completa del merge pasó con 110 tests, 93,54 % de cobertura y cinco escenarios de navegador. Esto acredita el código y la topología probada localmente, no un servicio público ni calidad de Gemini. La evaluación operativa sin juez acredita las operaciones registradas del escenario.
 
