@@ -103,6 +103,16 @@ No publiques hasta que la CI del commit fusionado en la rama principal también 
 
 Los tests usan el paquete Ragas instalado y su algoritmo real; solo se simula la llamada externa a Gemini. No necesitan secretos de proveedor en CI. `make audit-evals` falla ante avisos no contemplados o corregibles; las dos excepciones revisadas se describen en [IA y evaluación](ia-y-evaluacion.md).
 
+Para auditar localmente con el mismo aislamiento que CI:
+
+```bash
+uv sync --frozen                  # Deja únicamente el entorno base y desarrollo
+uv run --no-sync pip-audit       # Sin excepciones
+make audit-evals                 # Instala y audita el extra opcional de Ragas
+```
+
+`uv run` por sí solo puede conservar paquetes adicionales de una sesión previa. Usa la sincronización explícita para no confundir los avisos conocidos del extra `evals` con los del entorno base. No cambies el entorno mientras otra suite Python esté ejecutándose.
+
 Las acciones se fijan por commit y Dependabot propone actualizaciones mensuales de uv, npm, Docker y Actions. Eso no implica que una actualización pueda aceptarse sin volver a ejecutar la suite. Los contenedores base se actualizan dentro de sus tags de versión; para reconstrucción binaria estricta, conserva los digests de las imágenes publicadas.
 
 ## Diagnosticar un fallo de navegador

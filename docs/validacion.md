@@ -10,10 +10,13 @@ Sobre la implementación fusionada de `b549238`, esta actualización incorpora c
 | `make test` | 138 tests pasados; cobertura de líneas y ramas 93,54 %, mínimo 85 % |
 | Controles de release | 28 regresiones nuevas: SHA/rama/evento, jobs omitidos, último intento, paginación, variantes y errores de GitHub |
 | `make workflows-check` | actionlint 1.7.12: los tres workflows válidos, incluido shellcheck |
+| Auditorías del 24/10 | Entorno base sin vulnerabilidades conocidas; extra `evals` sin avisos inesperados, conservando únicamente las dos excepciones revisadas |
 | Consulta real de GitHub | El control identifica `codex/initial-implementation`, SHA `b549238` y CI completa `39720696368`; no publica ni despliega |
 | Documentación | Enlaces locales comprobados; versiones y límites cotejados con código y lockfile |
 
 Los tests de scripts no se añaden al denominador de cobertura de `src/supportops`; por eso los 28 casos nuevos no alteran el porcentaje. El script de release funciona con `gh` 2.45 de Ubuntu 24.04 y pagina mediante JSONL sin depender de `--slurp`. El informe regenerable local es `reports/docs-ci-tests.log`. La CI remota del 22/10 descrita debajo pertenece al código base; no se presenta como ejecución de estos nuevos workflows.
+
+La [primera CI de esta actualización](https://github.com/jaisato/supportops-ai/actions/runs/40089948865) detectó seis avisos en `filelock 4.1.0`, corregibles a partir de 4.2.1. Se actualizó únicamente esa dependencia del lock a [filelock 4.2.4](https://github.com/tox-dev/filelock/releases/tag/4.2.4), se repitieron `make check` y los 138 tests, y las auditorías anteriores pasaron sin añadir excepciones. Los informes locales son `reports/docs-ci-base-audit.log` y `reports/docs-ci-evals-audit.log`. Una auditoría histórica satisfactoria no acredita que no se hayan publicado avisos después.
 
 ## Implementación fusionada — 22 de octubre de 2026
 
