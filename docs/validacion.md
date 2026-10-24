@@ -1,5 +1,43 @@
 # Evidencia de validación
 
+## Actualización de documentación y workflows — 24 de octubre de 2026
+
+Sobre la implementación fusionada de `b549238`, esta actualización incorpora controles de release y alinea documentación y planificación operativa. Validación local ejecutada:
+
+| Comprobación | Resultado |
+| --- | --- |
+| `make check` | Ruff, formato, mypy, contrato hexagonal y Compose correctos |
+| `make test` | 138 tests pasados; cobertura de líneas y ramas 93,54 %, mínimo 85 % |
+| Controles de release | 28 regresiones nuevas: SHA/rama/evento, jobs omitidos, último intento, paginación, variantes y errores de GitHub |
+| `make workflows-check` | actionlint 1.7.12: los tres workflows válidos, incluido shellcheck |
+| Auditorías del 24/10 | Entorno base sin vulnerabilidades conocidas; extra `evals` sin avisos inesperados, conservando únicamente las dos excepciones revisadas |
+| Web del 24/10 | TypeScript y Prettier correctos; auditoría npm con cero vulnerabilidades tras actualizar Next.js a 16.4.3 |
+| Consulta real de GitHub | Antes del cambio de nombre de la rama, el control identificó `codex/initial-implementation`, SHA `b549238` y CI completa `39720696368`; no publica ni despliega |
+| Documentación | Enlaces locales comprobados; versiones y límites cotejados con código y lockfile |
+
+Los tests de scripts no se añaden al denominador de cobertura de `src/supportops`; por eso los 28 casos nuevos no alteran el porcentaje. El script de release funciona con `gh` 2.45 de Ubuntu 24.04 y pagina mediante JSONL sin depender de `--slurp`. El informe regenerable local es `reports/docs-ci-tests.log`. La CI remota del 22/10 descrita debajo pertenece al código base; no se presenta como ejecución de estos nuevos workflows.
+
+La [primera CI de esta actualización](https://github.com/jaisato/supportops-ai/actions/runs/40089948865) detectó seis avisos en `filelock 4.1.0`, corregibles a partir de 4.2.1. Se actualizó únicamente esa dependencia del lock a [filelock 4.2.4](https://github.com/tox-dev/filelock/releases/tag/4.2.4), se repitieron `make check` y los 138 tests, y las auditorías anteriores pasaron sin añadir excepciones. Los informes locales son `reports/docs-ci-base-audit.log` y `reports/docs-ci-evals-audit.log`. Una auditoría histórica satisfactoria no acredita que no se hayan publicado avisos después.
+
+La [auditoría posterior de la web](https://github.com/jaisato/supportops-ai/actions/runs/40090195844) detectó también avisos en Next.js 16.4.0. Se actualizó a [16.4.3](https://github.com/vercel/next.js/releases/tag/v16.4.3), con sus paquetes `@next/env` y SWC correspondientes, manteniendo React y el resto de versiones. `make web-check` pasó con cero vulnerabilidades npm; el informe es `reports/docs-ci-web-check.log`. No se relajó el umbral de ninguna auditoría.
+
+## Implementación fusionada — 22 de octubre de 2026
+
+La [PR #28](https://github.com/jaisato/supportops-ai/pull/28) se fusionó en `b5492384b721137f2f4a812c0bda700653901683`, en la rama principal que entonces se llamaba **`codex/initial-implementation`** (ahora `master`). La [CI 39720696368](https://github.com/jaisato/supportops-ai/actions/runs/39720696368), disparada por el push de ese SHA, terminó con `quality`, `integration` y `optional-ml` satisfactorios. Resultado contrastado de nuevo el 24/10, incluyendo logs de los jobs:
+
+| Comprobación remota | Resultado |
+| --- | --- |
+| pytest, PostgreSQL y Redis | 110 tests pasados; cobertura de líneas y ramas 93,54 %, mínimo 85 % |
+| Playwright Chromium | Cinco escenarios pasados |
+| Calidad | Ruff, formato, mypy, contrato hexagonal, tipos y formato web correctos |
+| Dependencias | Auditoría base y npm satisfactorias; extra `evals` con dos excepciones únicas revisadas, sin avisos inesperados |
+| Docker | Caché concurrente/no root, Ragas aislado, topología de producción con CA local y dump/restauración comprobados |
+| ML CPU | Adaptadores reales con modelos pequeños de pesos aleatorios y red deshabilitada |
+
+Además de la ampliación funcional, el merge contiene el tratamiento de `WorkflowBusy`/`WorkflowNotReady` hasta veinte intentos, diagnósticos acotados, rechazo 403 de tokens no ASCII, secreto obligatorio del receptor en producción y correcciones de dependencias. El lock de este SHA fija certifi 2026.10.19, pypdf 6.21.2 y Pillow 13.0.0; se cita el lock, no los títulos de los commits.
+
+La cobertura anterior de 104 tests/93,58 % se conserva debajo como evidencia histórica del 18/10. Estos resultados no prueban inferencia real de Gemini, calidad de recuperación sobre datos de clientes, un receptor OTLP externo ni producción pública. No había una ejecución de publicación de imágenes para este merge ni despliegues registrados al contrastar Actions el 24/10. El [plan de operación pública](plan-operacion-publica.md) identifica las evidencias pendientes.
+
 ## Ampliación de resolución operativa — 18 de octubre de 2026
 
 Validación local sobre Ubuntu WSL2 con Docker Engine. Se conservó una copia de la base de la aplicación antes de aplicar `0002`. La actualización mantiene los casos y la auditoría anteriores; la suite usa bases temporales independientes.

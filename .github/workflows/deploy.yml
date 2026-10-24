@@ -15,6 +15,7 @@ on:
 permissions:
   contents: read
   actions: read
+  packages: read
 
 concurrency:
   group: supportops-production
@@ -27,15 +28,28 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: {ref: "${{ inputs.image_sha }}"}
-      - name: Verify image revision and publication
+      - name: Verify complete CI, main-branch ancestry and published variant
         env:
           GH_TOKEN: ${{ github.token }}
           IMAGE_SHA: ${{ inputs.image_sha }}
+          INSTALL_ML: ${{ inputs.install_ml }}
         run: |
-          [[ "$IMAGE_SHA" =~ ^[0-9a-f]{40}$ ]]
-          state=$(gh run list --workflow images.yml --commit "$IMAGE_SHA" --json conclusion --jq '[.[] | select(.conclusion == "success")] | length')
-          test "$state" -gt 0
+          python3 scripts/release-gate.py --repository "$GITHUB_REPOSITORY" \
+            --sha "$IMAGE_SHA" --dispatch-ref "$GITHUB_REF" --published --install-ml "$INSTALL_ML"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {ref: "${{ inputs.image_sha }}", path: release}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with: {registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}"}
+      - name: Verify both images exist before configuring SSH
+        env:
+          IMAGE_SHA: ${{ inputs.image_sha }}
+          INSTALL_ML: ${{ inputs.install_ml }}
+        run: |
+          suffix=''
+          if [ "$INSTALL_ML" = true ]; then suffix='-ml'; fi
+          docker buildx imagetools inspect "ghcr.io/$GITHUB_REPOSITORY-api:$IMAGE_SHA$suffix"
+          docker buildx imagetools inspect "ghcr.io/$GITHUB_REPOSITORY-web:$IMAGE_SHA"
       - name: Configure authenticated SSH transport
         env:
           SSH_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
@@ -52,4 +66,4 @@ jobs:
           SUPPORTOPS_DEPLOY_PATH: ${{ vars.PRODUCTION_PATH }}
           SUPPORTOPS_IMAGE_SHA: ${{ inputs.image_sha }}
           SUPPORTOPS_INSTALL_ML: ${{ inputs.install_ml }}
-        run: bash scripts/remote-deploy.sh
+        run: bash release/scripts/remote-deploy.sh
