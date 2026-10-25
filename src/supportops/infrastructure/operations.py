@@ -3,6 +3,7 @@
 import csv
 import hashlib
 import io
+import json
 from datetime import timedelta
 
 import httpx
@@ -31,12 +32,29 @@ class HttpDelivery:
                 headers=headers,
             )
             response.raise_for_status()
-            receipt = response.json()["receipt"]
+            expected_digest = hashlib.sha256(
+                json.dumps(payload, sort_keys=True).encode()
+            ).hexdigest()
+            try:
+                received = response.json()
+            except ValueError as exc:
+                raise DomainError("La integración devolvió un recibo no válido") from exc
+            if (
+                not isinstance(received, dict)
+                or not isinstance(received.get("receipt"), str)
+                or not received["receipt"].strip()
+                or received.get("payload_sha256") != expected_digest
+            ):
+                raise DomainError("El recibo no corresponde al contenido enviado")
             verified = client.get(f"/deliveries/{tenant}/{key}", headers=headers)
             verified.raise_for_status()
-            if verified.json() != response.json():
+            try:
+                stored = verified.json()
+            except ValueError as exc:
+                raise DomainError("La integración devolvió una verificación no válida") from exc
+            if stored != received:
                 raise DomainError("La entrega no coincide con el recibo del receptor")
-            return receipt
+            return received["receipt"]
 
 
 class ReportOperations:
