@@ -103,6 +103,9 @@ export type SlaReport = {
     ok: number;
     completed: number;
   };
+  total: number;
+  limit: number;
+  offset: number;
   items: {
     ticket_id: string;
     subject: string;
@@ -110,7 +113,7 @@ export type SlaReport = {
     priority: string;
     team: string;
     assigned_to: string | null;
-    due_at: string;
+    deadline: string;
     sla_status: "breached" | "at_risk" | "ok" | "completed";
     remaining_seconds: number;
   }[];

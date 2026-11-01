@@ -2,12 +2,33 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from dataclasses import asdict
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import create_engine, delete, select, text
+from sqlalchemy import (
+    BigInteger,
+    DateTime,
+    Interval,
+    bindparam,
+    case,
+    cast,
+    create_engine,
+    delete,
+    extract,
+    func,
+    select,
+    text,
+)
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, sessionmaker
 
+from supportops.domain.cases import (
+    SLA_DEFAULT_PRIORITY,
+    SLA_HOURS_BY_PRIORITY,
+    TERMINAL_STATUSES,
+    sla_at_risk_seconds,
+    sla_window_hours,
+)
 from supportops.domain.model import (
     Action,
     Conflict,
@@ -65,9 +86,84 @@ def ticket_from_row(row: TicketRow) -> Ticket:
     )
 
 
+SLA_STATES = ("breached", "at_risk", "ok", "completed")
+SLA_RANK = {state: rank for rank, state in enumerate(SLA_STATES)}
+
+
+class SlaColumns:
+    """SQL expressions that mirror ``supportops.domain.cases.sla_evaluation`` exactly.
+
+    ``now`` is bound once from the application clock, the same instant the domain uses to
+    evaluate the returned page, so counts, filters and items never disagree.
+    """
+
+    def __init__(self, now: datetime):
+        self.now = bindparam("sla_now", now, type_=DateTime(timezone=True))
+        priorities = list(SLA_HOURS_BY_PRIORITY)
+        hours = case(
+            *[(TicketRow.priority == p, sla_window_hours(p)) for p in priorities],
+            else_=sla_window_hours(SLA_DEFAULT_PRIORITY),
+        )
+        threshold = case(
+            *[(TicketRow.priority == p, sla_at_risk_seconds(p)) for p in priorities],
+            else_=sla_at_risk_seconds(SLA_DEFAULT_PRIORITY),
+        )
+        self.deadline = func.coalesce(
+            TicketRow.due_at,
+            TicketRow.created_at + func.make_interval(0, 0, 0, 0, hours, type_=Interval),
+        )
+        # Python's int() truncates toward zero; trunc() does the same with the epoch.
+        self.remaining = cast(func.trunc(extract("epoch", self.deadline - self.now)), BigInteger)
+        self.completed = TicketRow.status.in_(sorted(str(s) for s in TERMINAL_STATUSES))
+        branches = [
+            (self.completed, "completed"),
+            (self.remaining < 0, "breached"),
+            (self.remaining <= threshold, "at_risk"),
+        ]
+        self.state = case(*branches, else_="ok")
+        self.rank = case(
+            *[(condition, SLA_RANK[state]) for condition, state in branches],
+            else_=SLA_RANK["ok"],
+        )
+
+
 class Tickets:
     def __init__(self, session: Session, tenant: str):
         self.session, self.tenant = session, tenant
+
+    def sla_summary(self, now: datetime) -> dict[str, int]:
+        """Count the tenant's cases per SLA state with a single aggregate query."""
+        per_ticket = (
+            select(SlaColumns(now).state.label("sla_status"))
+            .where(TicketRow.tenant_id == self.tenant)
+            .subquery()
+        )
+        counted = self.session.execute(
+            select(per_ticket.c.sla_status, func.count()).group_by(per_ticket.c.sla_status)
+        )
+        summary = dict.fromkeys(SLA_STATES, 0)
+        summary.update({str(state): int(count) for state, count in counted})
+        return summary
+
+    def sla_queue(
+        self, now: datetime, *, status: str | None, limit: int, offset: int
+    ) -> list[Ticket]:
+        """Open cases by urgency; ``status="completed"`` pages the terminal history instead.
+
+        Filtering, ordering and pagination run in PostgreSQL so the ever-growing terminal
+        history is never loaded to rank the open queue.
+        """
+        sla = SlaColumns(now)
+        query = select(TicketRow).where(TicketRow.tenant_id == self.tenant)
+        if status == "completed":
+            query = query.where(sla.completed)
+        else:
+            query = query.where(~sla.completed)
+            if status is not None:
+                query = query.where(sla.state == status)
+        ordered = query.order_by(sla.rank, sla.remaining, TicketRow.created_at, TicketRow.id)
+        page = self.session.scalars(ordered.offset(offset).limit(limit))
+        return [ticket_from_row(r) for r in page]
 
     def get(self, ticket_id: str, *, lock: bool = False) -> Ticket:
         query = select(TicketRow).where(

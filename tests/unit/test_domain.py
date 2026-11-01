@@ -3,7 +3,7 @@ from datetime import timedelta
 
 import pytest
 
-from supportops.domain.cases import sla_evaluation
+from supportops.domain.cases import sla_at_risk_seconds, sla_evaluation, sla_window_hours
 from supportops.domain.model import (
     Action,
     Conflict,
@@ -153,3 +153,40 @@ def test_sla_evaluation_states_and_deadlines():
     ticket.finish()
     eval_done = sla_evaluation(ticket, now=base_now + timedelta(hours=10))
     assert eval_done["sla_status"] == "completed"
+
+
+@pytest.mark.parametrize(
+    ("priority", "hours", "threshold"),
+    [("high", 4, 3600), ("normal", 24, 21600), ("low", 72, 64800), ("unknown", 24, 21600)],
+)
+def test_sla_threshold_is_a_quarter_of_the_priority_window(priority, hours, threshold):
+    assert sla_window_hours(priority) == hours
+    assert sla_at_risk_seconds(priority) == threshold
+
+
+def test_sla_boundaries_and_running_clock():
+    now = utcnow()
+    hour, second = timedelta(hours=1), timedelta(seconds=1)
+
+    def state(**changes):
+        ticket = Ticket("tenant", "Caso", "Detalle", created_at=now - hour, **changes)
+        return sla_evaluation(ticket, now=now)
+
+    # The threshold follows the priority even when due_at stretched the deadline: inclusive.
+    assert state(priority="high", due_at=now + hour)["sla_status"] == "at_risk"
+    assert state(priority="high", due_at=now + hour + second)["sla_status"] == "ok"
+    assert state(priority="normal", due_at=now + 6 * hour)["sla_status"] == "at_risk"
+    assert state(priority="low", due_at=now + 18 * hour)["sla_status"] == "at_risk"
+    # Zero remaining seconds, even after truncating half a missed second, is at_risk.
+    assert state(due_at=now)["remaining_seconds"] == 0
+    assert state(due_at=now)["sla_status"] == "at_risk"
+    assert state(due_at=now - timedelta(milliseconds=500))["sla_status"] == "at_risk"
+    assert state(due_at=now - second)["sla_status"] == "breached"
+    # Waiting for the customer, escalated or failed cases keep consuming their window.
+    for status in (Status.WAITING, Status.ESCALATED, Status.FAILED, Status.REVIEW, Status.APPROVED):
+        assert state(status=status, due_at=now - second)["sla_status"] == "breached"
+    for status in (Status.RESOLVED, Status.CONFIRMED, Status.REJECTED):
+        assert state(status=status, due_at=now - second)["sla_status"] == "completed"
+    # Without due_at the deadline is created_at plus the priority window.
+    assert state(priority="high")["deadline"] == now + 3 * hour
+    assert state(priority="unknown")["deadline"] == now + 23 * hour

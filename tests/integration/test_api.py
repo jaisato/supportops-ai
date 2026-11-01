@@ -1,14 +1,18 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 
-from supportops.domain.model import utcnow
-from supportops.infrastructure.auth import Auth, csrf_token, token_hash
-from supportops.infrastructure.models import AuditRow, SessionRow
+from supportops.domain.cases import sla_evaluation
+from supportops.domain.model import Principal, Role, Status, Ticket, utcnow
+from supportops.infrastructure.auth import Auth, csrf_token, passwords, token_hash
+from supportops.infrastructure.models import AuditRow, SessionRow, UserRow
 
 pytestmark = pytest.mark.integration
+
+SLA_STATES = ("breached", "at_risk", "ok", "completed")
 
 
 def create(client, **changes):
@@ -293,3 +297,205 @@ def test_unexpected_error_does_not_leak_payload_in_response_or_logs(
     assert response.json() == {"detail": "Error interno del servidor"}
     assert "PRIVATE_TICKET_TEXT_AND_PASSWORD" not in response.text + captured.out + captured.err
     assert "RuntimeError" in captured.out
+
+
+def seed_cases(resources, tenant, specs):
+    """Persist cases with controlled clocks and statuses; returns them in the given order."""
+    tickets = []
+    with resources.db(tenant) as work:
+        for spec in specs:
+            spec = dict(spec)
+            hours_ago = spec.pop("hours_ago", 0)
+            created_at = spec.pop("created_at", None) or utcnow() - timedelta(hours=hours_ago)
+            ticket = Ticket(tenant, "Caso SLA", "Detalle", created_at=created_at, **spec)
+            work.tickets.save(ticket)
+            tickets.append(ticket)
+        work.commit()
+    return tickets
+
+
+def login_as(client, resources, user):
+    token, _ = Auth(resources.db).login(user.email, resources.config.demo_password)
+    client.cookies.clear()
+    client.cookies.set("supportops_session", token)
+    client.headers["x-csrf-token"] = csrf_token(token)
+    return client
+
+
+def sla_report(client, **params):
+    response = client.get("/api/tickets/sla", params=params)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_sla_queue_is_reserved_to_staff(client, resources, identities):
+    assert client.get("/api/tickets/sla").status_code == 401
+    customer = Principal(
+        str(uuid4()), identities[0].tenant_id, f"customer-{uuid4().hex}@example.test", Role.CUSTOMER
+    )
+    with resources.db.sessions() as session:
+        session.add(
+            UserRow(
+                id=customer.id,
+                tenant_id=customer.tenant_id,
+                email=customer.email,
+                role=str(customer.role),
+                password_hash=passwords.hash(resources.config.demo_password),
+            )
+        )
+        session.commit()
+    login_as(client, resources, customer)
+    assert client.get("/api/tickets/sla").status_code == 403
+    assert client.get("/api/tickets").status_code == 200
+    login_as(client, resources, identities[1])
+    assert client.get("/api/tickets/sla").status_code == 200
+
+
+def test_sla_queue_counts_orders_filters_pages_and_isolates_tenants(
+    authenticated, resources, identities
+):
+    tenant, outsider = identities[0].tenant_id, identities[2]
+    in_ten_minutes = utcnow() + timedelta(minutes=10)
+    (
+        breached_waiting,
+        breached_high,
+        risk_by_due_at,
+        risk_low,
+        ok_high,
+        ok_normal,
+        done_resolved,
+        done_rejected,
+        done_confirmed,
+    ) = seed_cases(
+        resources,
+        tenant,
+        [
+            # waiting_customer keeps the clock running: 6 h elapsed of a 4 h window.
+            dict(status=Status.WAITING, priority="high", hours_ago=6),
+            dict(priority="high", hours_ago=5),
+            # A persisted due_at wins over created_at plus the 24 h window.
+            dict(priority="normal", hours_ago=1, due_at=in_ten_minutes),
+            # 12 h left of 72 h: inside the final 25 % (18 h).
+            dict(priority="low", hours_ago=60),
+            # 3 h left of 4 h is ok although fewer seconds remain than for the low case.
+            dict(priority="high", hours_ago=1),
+            dict(priority="normal", hours_ago=10),
+            dict(status=Status.RESOLVED, priority="high", hours_ago=72),
+            dict(status=Status.REJECTED, hours_ago=48),
+            dict(status=Status.CONFIRMED, hours_ago=1),
+        ],
+    )
+    (foreign,) = seed_cases(resources, outsider.tenant_id, [dict(priority="high", hours_ago=9)])
+    queue = [breached_waiting, breached_high, risk_by_due_at, risk_low, ok_high, ok_normal]
+
+    report = sla_report(authenticated)
+    assert report["summary"] == {"breached": 2, "at_risk": 2, "ok": 2, "completed": 3}
+    assert (report["total"], report["limit"], report["offset"]) == (6, 100, 0)
+    assert [i["ticket_id"] for i in report["items"]] == [t.id for t in queue]
+    assert [i["sla_status"] for i in report["items"]] == ["breached"] * 2 + ["at_risk"] * 2 + [
+        "ok"
+    ] * 2
+    assert foreign.id not in {i["ticket_id"] for i in report["items"]}
+    first, by_due_at = report["items"][0], report["items"][2]
+    assert set(first) == {
+        "ticket_id",
+        "subject",
+        "status",
+        "priority",
+        "team",
+        "assigned_to",
+        "deadline",
+        "remaining_seconds",
+        "sla_status",
+    }
+    assert first["status"] == "waiting_customer" and -7210 <= first["remaining_seconds"] <= -7200
+    assert datetime.fromisoformat(by_due_at["deadline"]) == in_ten_minutes
+    assert 590 <= by_due_at["remaining_seconds"] <= 600
+
+    at_risk = sla_report(authenticated, status="at_risk")
+    assert [i["ticket_id"] for i in at_risk["items"]] == [risk_by_due_at.id, risk_low.id]
+    assert at_risk["total"] == 2 and at_risk["summary"] == report["summary"]
+    completed = sla_report(authenticated, status="completed")
+    assert {i["ticket_id"] for i in completed["items"]} == {
+        done_resolved.id,
+        done_rejected.id,
+        done_confirmed.id,
+    }
+    assert completed["total"] == 3
+    assert all(i["sla_status"] == "completed" for i in completed["items"])
+
+    page = sla_report(authenticated, limit=2, offset=1)
+    assert [i["ticket_id"] for i in page["items"]] == [breached_high.id, risk_by_due_at.id]
+    assert (page["total"], page["limit"], page["offset"]) == (6, 2, 1)
+    clamped = sla_report(authenticated, limit=0, offset=-5)
+    assert [i["ticket_id"] for i in clamped["items"]] == [breached_waiting.id]
+    assert (clamped["limit"], clamped["offset"]) == (1, 0)
+    assert sla_report(authenticated, limit=1000)["limit"] == 500
+    assert sla_report(authenticated, offset=6)["items"] == []
+    assert authenticated.get("/api/tickets/sla", params={"status": "late"}).status_code == 422
+
+    login_as(authenticated, resources, outsider)
+    foreign_report = sla_report(authenticated)
+    assert foreign_report["summary"] == {"breached": 1, "at_risk": 0, "ok": 0, "completed": 0}
+    assert [i["ticket_id"] for i in foreign_report["items"]] == [foreign.id]
+    assert foreign_report["total"] == 1
+
+
+def test_sla_sql_matches_domain_evaluation_at_every_boundary(resources, identities):
+    tenant = identities[0].tenant_id
+    now = utcnow()
+    hour, second = timedelta(hours=1), timedelta(seconds=1)
+    specs = [
+        # Inclusive threshold: exactly 25 % of the priority window left is at_risk.
+        (dict(priority="high", due_at=now + hour), "at_risk"),
+        (dict(priority="high", due_at=now + hour + second), "ok"),
+        (dict(priority="normal", created_at=now - 18 * hour), "at_risk"),
+        (dict(priority="normal", created_at=now - 18 * hour + second), "ok"),
+        (dict(priority="low", created_at=now - 54 * hour), "at_risk"),
+        (dict(priority="low", created_at=now - 54 * hour + second), "ok"),
+        # Zero remaining seconds, including a deadline missed by half a second, is at_risk.
+        (dict(due_at=now), "at_risk"),
+        (dict(due_at=now - timedelta(milliseconds=500)), "at_risk"),
+        (dict(due_at=now - second), "breached"),
+        # The clock keeps running outside the terminal statuses.
+        (dict(status=Status.ESCALATED, priority="high", created_at=now - 5 * hour), "breached"),
+        (dict(status=Status.FAILED, created_at=now - 25 * hour), "breached"),
+        (dict(status=Status.WAITING, priority="low", created_at=now - 73 * hour), "breached"),
+        (dict(status=Status.REVIEW, priority="high", created_at=now - 3 * hour), "at_risk"),
+        (dict(status=Status.APPROVED, created_at=now - hour), "ok"),
+        # Terminal statuses are completed whatever the deadline says.
+        (dict(status=Status.RESOLVED, priority="high", created_at=now - 5 * hour), "completed"),
+        (dict(status=Status.CONFIRMED, due_at=now - hour), "completed"),
+        (dict(status=Status.REJECTED, due_at=now + 10 * hour), "completed"),
+    ]
+    tickets = seed_cases(resources, tenant, [spec for spec, _ in specs])
+    expected = {t.id: state for t, (_, state) in zip(tickets, specs, strict=True)}
+    evaluated = {t.id: sla_evaluation(t, now=now) for t in tickets}
+    assert {i: e["sla_status"] for i, e in evaluated.items()} == expected
+    assert [evaluated[t.id]["remaining_seconds"] for t in tickets[:2]] == [3600, 3601]
+    assert [evaluated[t.id]["remaining_seconds"] for t in tickets[6:9]] == [0, 0, -1]
+
+    with resources.db(tenant) as work:
+        counts = {s: list(expected.values()).count(s) for s in SLA_STATES}
+        assert work.tickets.sla_summary(now) == counts
+        classified = {}
+        for state in SLA_STATES:
+            for ticket in work.tickets.sla_queue(now, status=state, limit=100, offset=0):
+                assert ticket.id not in classified
+                classified[ticket.id] = state
+        assert classified == expected
+        queue = [
+            sla_evaluation(t, now=now)
+            for t in work.tickets.sla_queue(now, status=None, limit=100, offset=0)
+        ]
+        assert {e["ticket_id"] for e in queue} == {
+            i for i, s in expected.items() if s != "completed"
+        }
+        keys = [(SLA_STATES.index(str(e["sla_status"])), e["remaining_seconds"]) for e in queue]
+        assert keys == sorted(keys)
+        # The paged queue is the same ordering the domain produces over every ticket.
+        everything = [sla_evaluation(t, now=now) for t in work.tickets.list(limit=None)]
+        assert sorted(e["ticket_id"] for e in everything) == sorted(expected)
+        assert work.tickets.sla_queue(now, status=None, limit=3, offset=2) == [
+            work.tickets.get(e["ticket_id"]) for e in queue[2:5]
+        ]
