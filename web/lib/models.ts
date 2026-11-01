@@ -96,3 +96,22 @@ export type Metrics = {
   embedding: string;
   tickets: Record<string, number>;
 };
+export type SlaReport = {
+  summary: {
+    overdue: number;
+    at_risk: number;
+    on_track: number;
+    resolved: number;
+  };
+  items: {
+    id: string;
+    subject: string;
+    status: string;
+    priority: string;
+    team: string;
+    assigned_to: string | null;
+    due_at: string | null;
+    sla_status: "overdue" | "at_risk" | "on_track" | "resolved";
+    minutes_to_due: number | null;
+  }[];
+};
