@@ -1,7 +1,9 @@
 from dataclasses import replace
+from datetime import timedelta
 
 import pytest
 
+from supportops.domain.cases import sla_evaluation
 from supportops.domain.model import (
     Action,
     Conflict,
@@ -13,6 +15,7 @@ from supportops.domain.model import (
     Role,
     Status,
     Ticket,
+    utcnow,
 )
 
 
@@ -123,3 +126,30 @@ def test_invalid_transitions_and_export_binding():
     ticket.propose(proposal())
     with pytest.raises(Conflict):
         ticket.propose(proposal())
+
+
+def test_sla_evaluation_states_and_deadlines():
+    base_now = utcnow()
+    ticket = Ticket("tenant", "Corte de servicio", "Urgente", priority="high", created_at=base_now)
+
+    # Dentro del margen amplio (quedan 3h de una ventana de 4h) -> ok
+    eval_ok = sla_evaluation(ticket, now=base_now + timedelta(hours=1))
+    assert eval_ok["sla_status"] == "ok"
+    assert eval_ok["remaining_seconds"] == 3 * 3600
+
+    # En el último 25% de la ventana de 4h (queda <= 1h) -> at_risk
+    eval_risk = sla_evaluation(ticket, now=base_now + timedelta(hours=3, minutes=15))
+    assert eval_risk["sla_status"] == "at_risk"
+    assert eval_risk["remaining_seconds"] == 45 * 60
+
+    # Vencido -> breached
+    eval_breached = sla_evaluation(ticket, now=base_now + timedelta(hours=4, minutes=5))
+    assert eval_breached["sla_status"] == "breached"
+    assert eval_breached["remaining_seconds"] == -300
+
+    # Resuelto -> completed aunque haya pasado la fecha límite
+    ticket.propose(proposal())
+    ticket.decide(supervisor(), ticket.proposal.digest, True)
+    ticket.finish()
+    eval_done = sla_evaluation(ticket, now=base_now + timedelta(hours=10))
+    assert eval_done["sla_status"] == "completed"

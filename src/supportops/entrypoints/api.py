@@ -14,7 +14,7 @@ from pypdf import PdfReader
 from redis.exceptions import RedisError
 from sqlalchemy import func, select, text
 
-from supportops.domain.cases import ResolutionPolicy
+from supportops.domain.cases import ResolutionPolicy, sla_evaluation
 from supportops.domain.model import Action, DomainError, Forbidden, Principal, Role, utcnow
 from supportops.infrastructure.auth import Auth, csrf_token
 from supportops.infrastructure.container import Container, container
@@ -241,6 +241,35 @@ def create_app(dependencies: Container | None = None) -> FastAPI:
             principal, data.subject, data.body, str(data.export_id) if data.export_id else None
         )
         return resources.cases.detail(principal, created.id)
+
+    @app.get("/api/tickets/sla")
+    def tickets_sla(
+        status: Literal["breached", "at_risk", "ok", "completed"] | None = None,
+        limit: int = 100,
+        offset: int = 0,
+        principal: Principal = Depends(actor),
+        resources: Container = Depends(deps),
+    ):
+        principal.require_staff()
+        now = utcnow()
+        order_rank = {"breached": 0, "at_risk": 1, "ok": 2, "completed": 3}
+        with resources.db(principal.tenant_id) as work:
+            evaluated = [sla_evaluation(t, now=now) for t in work.tickets.list(limit=None)]
+        summary = {"breached": 0, "at_risk": 0, "ok": 0, "completed": 0}
+        for item in evaluated:
+            key = str(item["sla_status"])
+            if key in summary:
+                summary[key] += 1
+        items = [item for item in evaluated if status is None or item["sla_status"] == status]
+        items.sort(
+            key=lambda x: (
+                order_rank.get(str(x["sla_status"]), 99),
+                int(x["remaining_seconds"]),  # type: ignore[arg-type]
+            )
+        )
+        start = max(0, offset)
+        bounded_limit = max(1, min(limit, 500))
+        return {"summary": summary, "items": items[start : start + bounded_limit]}
 
     @app.get("/api/tickets/{ticket_id}")
     def ticket(

@@ -1,7 +1,7 @@
 """Case lifecycle and bounded operational permissions; no framework dependencies."""
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from supportops.domain.model import (
     Action,
@@ -14,6 +14,39 @@ from supportops.domain.model import (
     Ticket,
     utcnow,
 )
+
+SLA_HOURS_BY_PRIORITY: dict[str, int] = {"low": 72, "normal": 24, "high": 4}
+TERMINAL_STATUSES = {Status.RESOLVED, Status.CONFIRMED, Status.REJECTED}
+
+
+def sla_evaluation(ticket: Ticket, now: datetime | None = None) -> dict[str, object]:
+    """Calculate SLA status, effective deadline, and remaining seconds for a ticket."""
+    current_time = now or utcnow()
+    window_hours = SLA_HOURS_BY_PRIORITY.get(ticket.priority, 24)
+    window_seconds = window_hours * 3600
+    deadline = ticket.due_at or (ticket.created_at + timedelta(hours=window_hours))
+    remaining_seconds = int((deadline - current_time).total_seconds())
+
+    if ticket.status in TERMINAL_STATUSES:
+        sla_status = "completed"
+    elif remaining_seconds < 0:
+        sla_status = "breached"
+    elif remaining_seconds <= int(window_seconds * 0.25):
+        sla_status = "at_risk"
+    else:
+        sla_status = "ok"
+
+    return {
+        "ticket_id": ticket.id,
+        "subject": ticket.subject,
+        "status": ticket.status.value,
+        "priority": ticket.priority,
+        "team": ticket.team,
+        "assigned_to": ticket.assigned_to,
+        "deadline": deadline,
+        "remaining_seconds": remaining_seconds,
+        "sla_status": sla_status,
+    }
 
 
 @dataclass(frozen=True)
