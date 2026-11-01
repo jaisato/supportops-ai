@@ -98,20 +98,20 @@ export type Metrics = {
 };
 export type SlaReport = {
   summary: {
-    overdue: number;
+    breached: number;
     at_risk: number;
-    on_track: number;
-    resolved: number;
+    ok: number;
+    completed: number;
   };
   items: {
-    id: string;
+    ticket_id: string;
     subject: string;
     status: string;
     priority: string;
     team: string;
     assigned_to: string | null;
-    due_at: string | null;
-    sla_status: "overdue" | "at_risk" | "on_track" | "resolved";
-    minutes_to_due: number | null;
+    due_at: string;
+    sla_status: "breached" | "at_risk" | "ok" | "completed";
+    remaining_seconds: number;
   }[];
 };

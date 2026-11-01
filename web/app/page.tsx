@@ -328,7 +328,7 @@ export default function Dashboard() {
                     {user.role === "customer"
                       ? "Tus solicitudes"
                       : sla
-                        ? `SLA: ${sla.summary.overdue} vencidos · ${sla.summary.at_risk} en riesgo · ${sla.summary.on_track} en plazo`
+                        ? `SLA: ${sla.summary.breached} vencidos · ${sla.summary.at_risk} en riesgo · ${sla.summary.ok} en plazo`
                         : "En esta organización"}
                   </small>
                 </article>

@@ -104,7 +104,7 @@ Se envía el PDF como cuerpo binario, no como multipart. Se aplican los límites
 | `GET /api/auth/me` | Identidad y CSRF de la sesión |
 | `POST /api/auth/logout` | Invalidar sesión |
 | `GET/POST /api/tickets` | Listar/crear casos de la organización |
-| `GET /api/tickets/sla` | Resumen operativo de cumplimiento SLA (`overdue`, `at_risk`, `on_track`, `resolved`) y cola priorizada de casos para el equipo (`status`, `limit`, `offset`) |
+| `GET /api/tickets/sla` | Resumen operativo de cumplimiento SLA (`breached`, `at_risk`, `ok`, `completed`) y cola priorizada de casos para el equipo (`status`, `limit`, `offset`) |
 | `GET /api/tickets/{id}` | Detalle, propuesta y trabajos |
 | `POST /api/tickets/{id}/decision` | Aprobar/rechazar digest exacto |
 | `POST /api/tickets/{id}/retry` | Reintentar un trabajo agotado, supervisor |
