@@ -10,6 +10,7 @@ import type {
   Audit,
   Metrics,
   Member,
+  SlaReport,
 } from "../lib/models";
 import { Login } from "../components/Login";
 import { CaseWorkspace } from "../components/CaseWorkspace";
@@ -59,7 +60,8 @@ export default function Dashboard() {
   const [exports, setExports] = useState<Export[]>([]),
     [documents, setDocuments] = useState<Document[]>([]),
     [audit, setAudit] = useState<Audit[]>([]),
-    [metrics, setMetrics] = useState<Metrics | null>(null);
+    [metrics, setMetrics] = useState<Metrics | null>(null),
+    [sla, setSla] = useState<SlaReport | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const visibleTabs = tabs.filter((t) =>
     user?.role === "customer"
@@ -111,16 +113,18 @@ export default function Dashboard() {
   }, []);
   const refresh = useCallback(async () => {
     if (!user) return;
-    const [ts, es, ms, team] = await Promise.all([
+    const [ts, es, ms, team, slaReport] = await Promise.all([
       api("/tickets"),
       api("/exports"),
       user.role === "customer" ? Promise.resolve(null) : api("/metrics"),
       user.role === "customer" ? Promise.resolve([]) : api("/team"),
+      user.role === "customer" ? Promise.resolve(null) : api("/tickets/sla"),
     ]);
     setTickets(ts || []);
     setExports(es || []);
     setMetrics(ms);
     setMembers(team || []);
+    setSla(slaReport);
     if (selected) {
       const detail = await api(`/tickets/${selected.id}`);
       setSelected((current) => (current?.id === detail?.id ? detail : current));
@@ -172,6 +176,7 @@ export default function Dashboard() {
         setDocuments([]);
         setAudit([]);
         setMetrics(null);
+        setSla(null);
         setSelected(null);
         setResults([]);
         setUser(result);
@@ -322,7 +327,9 @@ export default function Dashboard() {
                   <small>
                     {user.role === "customer"
                       ? "Tus solicitudes"
-                      : "En esta organización"}
+                      : sla
+                        ? `SLA: ${sla.summary.breached} vencidos · ${sla.summary.at_risk} en riesgo · ${sla.summary.ok} en plazo`
+                        : "En esta organización"}
                   </small>
                 </article>
                 <article>

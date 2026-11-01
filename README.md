@@ -34,7 +34,7 @@ Consulta **en tu equipo** `SUPPORTOPS_DEMO_PASSWORD` en `.env` para iniciar sesi
 ## Prueba el producto
 
 1. Entra como **customer** y crea un informe de ejemplo en **Operaciones**. Pulsa **Solicitar ayuda con este informe**.
-2. Entra como **operator**, abre el caso y asúmelo desde **Asignación y prioridad**.
+2. Entra como **operator**, revisa el indicador de cumplimiento SLA de la bandeja (`GET /api/tickets/sla`), abre el caso y asúmelo desde **Asignación y prioridad**.
 3. Revisa las fuentes y la investigación. Puedes escribir notas internas, responder al cliente o editar la propuesta antes de autorizarla.
 4. Aprueba el reintento. El worker genera un CSV y verifica su SHA-256; el resultado aparece en el caso y en Operaciones.
 5. Vuelve como **customer**, descarga el archivo y pulsa **Confirmar resolución**. Las notas internas no son visibles.
