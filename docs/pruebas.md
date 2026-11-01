@@ -34,7 +34,7 @@ Cuando el comando es pytest, el lanzador elimina la configuración de proveedor 
 | Dominio | Transiciones, aprobación exacta, roles, aislamiento del actor, argumentos y digest |
 | Ragas | Métrica Faithfulness real, adaptador asíncrono GenAI/Instructor con SDK simulado, puntuaciones completas/parciales/nulas, ausencia de fuentes, sin caché ni acceso a URLs y formato del informe sobre PostgreSQL |
 | Contrato del proveedor | Esquema cerrado, citas inexistentes, herramientas inválidas y recuento de uso; SDK simulado |
-| API + PostgreSQL + Redis | Cookie/CSRF, bloqueo de acceso, sesiones, límites, ingesta, búsqueda, métricas, RLS y auditoría sin edición |
+| API + PostgreSQL + Redis | Cookie/CSRF, bloqueo de acceso, sesiones, límites, ingesta, búsqueda, métricas, cola SLA (solo equipo, aislamiento, filtros, orden, paginación y recuento SQL igual al dominio), RLS y auditoría sin edición |
 | Flujo persistido | Reinicio, checkpoint anterior a la interrupción, rechazo, intentos, leases y aprobación concurrente |
 | Idempotencia | Cuatro aprobaciones/ejecuciones concurrentes producen un efecto y un recibo |
 | Administración | Migraciones repetidas, seed repetido, usuarios y bloqueo del seed en producción |

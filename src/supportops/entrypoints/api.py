@@ -252,24 +252,23 @@ def create_app(dependencies: Container | None = None) -> FastAPI:
     ):
         principal.require_staff()
         now = utcnow()
-        order_rank = {"breached": 0, "at_risk": 1, "ok": 2, "completed": 3}
+        bounded_limit, start = max(1, min(limit, 500)), max(0, offset)
         with resources.db(principal.tenant_id) as work:
-            evaluated = [sla_evaluation(t, now=now) for t in work.tickets.list(limit=None)]
-        summary = {"breached": 0, "at_risk": 0, "ok": 0, "completed": 0}
-        for item in evaluated:
-            key = str(item["sla_status"])
-            if key in summary:
-                summary[key] += 1
-        items = [item for item in evaluated if status is None or item["sla_status"] == status]
-        items.sort(
-            key=lambda x: (
-                order_rank.get(str(x["sla_status"]), 99),
-                int(x["remaining_seconds"]),  # type: ignore[arg-type]
-            )
+            # Counts, filter, order and page are resolved in SQL; the domain evaluates only
+            # the returned page with the same clock, so both views agree.
+            summary = work.tickets.sla_summary(now)
+            page = work.tickets.sla_queue(now, status=status, limit=bounded_limit, offset=start)
+        items = [sla_evaluation(t, now=now) for t in page]
+        total = (
+            summary[status] if status else sum(summary[s] for s in ("breached", "at_risk", "ok"))
         )
-        start = max(0, offset)
-        bounded_limit = max(1, min(limit, 500))
-        return {"summary": summary, "items": items[start : start + bounded_limit]}
+        return {
+            "summary": summary,
+            "items": items,
+            "total": total,
+            "limit": bounded_limit,
+            "offset": start,
+        }
 
     @app.get("/api/tickets/{ticket_id}")
     def ticket(

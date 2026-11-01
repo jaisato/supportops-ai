@@ -94,6 +94,28 @@ response.raise_for_status()
 
 Se envía el PDF como cuerpo binario, no como multipart. Se aplican los límites de tamaño/páginas y la misma autorización de supervisor. Un PDF escaneado sin texto requiere OCR externo antes de ingerirse.
 
+## Cumplimiento SLA
+
+`GET /api/tickets/sla` está reservado al equipo (`operator`, `supervisor`, `admin`) y solo ve la organización de la sesión. Devuelve el recuento `summary`, la página `items` y los campos de paginación `total`, `limit` y `offset`:
+
+```python
+report = client.get("/api/tickets/sla", params={"status": "at_risk", "limit": 20}).json()
+report["summary"]  # {"breached": 1, "at_risk": 2, "ok": 5, "completed": 40}
+report["items"][0]  # ticket_id, subject, status, priority, team, assigned_to,
+#                     deadline, remaining_seconds, sla_status
+```
+
+La semántica es la misma en el dominio (`sla_evaluation`) y en las agregaciones SQL que calculan `summary`, filtran y ordenan la cola:
+
+- La ventana depende de la prioridad: `high` 4 h, `normal` 24 h, `low` 72 h. `deadline` es `due_at` cuando una asignación lo fijó; si no, `created_at` más la ventana.
+- `remaining_seconds` es `deadline − ahora` truncado a segundos enteros hacia cero.
+- `completed`: estados terminales `resolved`, `confirmed` y `rejected`, aunque el plazo haya pasado. El reloj sigue corriendo en `waiting_customer`, `escalated` y `failed`: un caso aparcado con el cliente o con ingeniería puede vencer.
+- `breached`: `remaining_seconds` negativo. Un valor `0` es `at_risk`, no `breached`.
+- `at_risk`: quedan como máximo el 25 % de la ventana de la prioridad (1 h, 6 h o 18 h), límite inclusive. El umbral deriva de la prioridad, no de `deadline − created_at`.
+- `ok`: el resto.
+
+`items` lista solo casos abiertos ordenados por urgencia (`breached`, `at_risk`, `ok` y, dentro de cada estado, menor `remaining_seconds` primero); `status=completed` devuelve en su lugar el histórico terminal. `limit` se acota a 1–500 (100 por defecto), un `offset` negativo cuenta como 0 y `total` es el número de casos que cumplen el filtro antes de paginar. El recuento y la ordenación se resuelven en PostgreSQL, sin cargar el histórico de la organización en cada petición. La consola web consulta este recurso cada 30 segundos, no en cada refresco de la bandeja.
+
 ## Endpoints principales
 
 | Método y ruta | Función |
@@ -104,7 +126,7 @@ Se envía el PDF como cuerpo binario, no como multipart. Se aplican los límites
 | `GET /api/auth/me` | Identidad y CSRF de la sesión |
 | `POST /api/auth/logout` | Invalidar sesión |
 | `GET/POST /api/tickets` | Listar/crear casos de la organización |
-| `GET /api/tickets/sla` | Resumen operativo de cumplimiento SLA (`breached`, `at_risk`, `ok`, `completed`) y cola priorizada de casos para el equipo (`status`, `limit`, `offset`) |
+| `GET /api/tickets/sla` | Resumen de cumplimiento SLA y cola de casos abiertos por urgencia, solo equipo (`status`, `limit`, `offset`; ver [Cumplimiento SLA](#cumplimiento-sla)) |
 | `GET /api/tickets/{id}` | Detalle, propuesta y trabajos |
 | `POST /api/tickets/{id}/decision` | Aprobar/rechazar digest exacto |
 | `POST /api/tickets/{id}/retry` | Reintentar un trabajo agotado, supervisor |
