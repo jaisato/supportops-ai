@@ -245,6 +245,8 @@ def create_app(dependencies: Container | None = None) -> FastAPI:
     @app.get("/api/tickets/sla")
     def tickets_sla(
         status: Literal["breached", "at_risk", "ok", "completed"] | None = None,
+        limit: int = 100,
+        offset: int = 0,
         principal: Principal = Depends(actor),
         resources: Container = Depends(deps),
     ):
@@ -252,7 +254,7 @@ def create_app(dependencies: Container | None = None) -> FastAPI:
         now = utcnow()
         order_rank = {"breached": 0, "at_risk": 1, "ok": 2, "completed": 3}
         with resources.db(principal.tenant_id) as work:
-            evaluated = [sla_evaluation(t, now=now) for t in work.tickets.list()]
+            evaluated = [sla_evaluation(t, now=now) for t in work.tickets.list(limit=None)]
         summary = {"breached": 0, "at_risk": 0, "ok": 0, "completed": 0}
         for item in evaluated:
             key = str(item["sla_status"])
@@ -265,7 +267,9 @@ def create_app(dependencies: Container | None = None) -> FastAPI:
                 int(x["remaining_seconds"]),  # type: ignore[arg-type]
             )
         )
-        return {"summary": summary, "items": items}
+        start = max(0, offset)
+        bounded_limit = max(1, min(limit, 500))
+        return {"summary": summary, "items": items[start : start + bounded_limit]}
 
     @app.get("/api/tickets/{ticket_id}")
     def ticket(

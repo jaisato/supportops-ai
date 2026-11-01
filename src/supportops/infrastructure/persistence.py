@@ -80,14 +80,14 @@ class Tickets:
             raise NotFound("Ticket no encontrado")
         return ticket_from_row(row)
 
-    def list(self, limit: int = 100, requester_id: str | None = None) -> list[Ticket]:
+    def list(self, limit: int | None = 100, requester_id: str | None = None) -> list[Ticket]:
         query = select(TicketRow).where(TicketRow.tenant_id == self.tenant)
         if requester_id is not None:
             query = query.where(TicketRow.requester_id == requester_id)
-        return [
-            ticket_from_row(r)
-            for r in self.session.scalars(query.order_by(TicketRow.created_at.desc()).limit(limit))
-        ]
+        ordered = query.order_by(TicketRow.created_at.desc())
+        if limit is not None:
+            ordered = ordered.limit(limit)
+        return [ticket_from_row(r) for r in self.session.scalars(ordered)]
 
     def save(self, ticket: Ticket) -> None:
         if ticket.tenant_id != self.tenant:
