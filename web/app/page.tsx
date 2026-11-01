@@ -113,18 +113,16 @@ export default function Dashboard() {
   }, []);
   const refresh = useCallback(async () => {
     if (!user) return;
-    const [ts, es, ms, team, slaReport] = await Promise.all([
+    const [ts, es, ms, team] = await Promise.all([
       api("/tickets"),
       api("/exports"),
       user.role === "customer" ? Promise.resolve(null) : api("/metrics"),
       user.role === "customer" ? Promise.resolve([]) : api("/team"),
-      user.role === "customer" ? Promise.resolve(null) : api("/tickets/sla"),
     ]);
     setTickets(ts || []);
     setExports(es || []);
     setMetrics(ms);
     setMembers(team || []);
-    setSla(slaReport);
     if (selected) {
       const detail = await api(`/tickets/${selected.id}`);
       setSelected((current) => (current?.id === detail?.id ? detail : current));
@@ -139,6 +137,21 @@ export default function Dashboard() {
     );
     return () => clearInterval(timer);
   }, [refresh, user]);
+  // The SLA summary is an aggregate over the whole organization; the inbox only shows
+  // its counters, so one item is enough and 30 s is plenty.
+  const refreshSla = useCallback(async () => {
+    if (!user || user.role === "customer") return;
+    setSla(await api("/tickets/sla?limit=1"));
+  }, [user, api]);
+  useEffect(() => {
+    if (!user || user.role === "customer") return;
+    refreshSla().catch((e) => setError(e.message));
+    const timer = setInterval(
+      () => refreshSla().catch((e) => setError(e.message)),
+      30000,
+    );
+    return () => clearInterval(timer);
+  }, [refreshSla, user]);
   useEffect(() => {
     if (!user) return;
     if (tab === "knowledge")
