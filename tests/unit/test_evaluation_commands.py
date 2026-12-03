@@ -35,8 +35,8 @@ def test_ragas_cli_rejects_production_before_creating_clients(monkeypatch):
 def test_eval_audit_exceptions_cannot_hide_new_or_fixable_findings(change):
     review = runpy.run_path("scripts/audit-evals.py")["review_findings"]
     exceptions = json.loads(Path("config/evals-audit-exceptions.json").read_text())["exceptions"]
-    vuln = {"id": "PYSEC-2026-3046", "aliases": [], "fix_versions": []}
-    dependency = {"name": "ragas", "version": "0.4.3", "vulns": [vuln, vuln.copy()]}
+    vuln = {"id": "PYSEC-2026-2447", "aliases": [], "fix_versions": []}
+    dependency = {"name": "diskcache", "version": "5.6.3", "vulns": [vuln, vuln.copy()]}
     report = {"dependencies": [dependency]}
     accepted, unexpected = review(report, exceptions)
     assert len(accepted) == 1 and not unexpected
@@ -45,7 +45,7 @@ def test_eval_audit_exceptions_cannot_hide_new_or_fixable_findings(change):
     elif change == "other_package":
         dependency["name"] = "other-package"
     elif change == "other_version":
-        dependency["version"] = "0.4.4"
+        dependency["version"] = "5.6.4"
     else:
-        vuln["fix_versions"] = ["0.4.4"]
+        vuln["fix_versions"] = ["5.6.4"]
     assert review(report, exceptions)[1]

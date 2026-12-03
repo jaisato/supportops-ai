@@ -1,14 +1,7 @@
 {
   "scope": "Optional evals environment only; never the API or worker image",
-  "reviewed_on": "2026-10-12",
+  "reviewed_on": "2026-12-03",
   "exceptions": [
-    {
-      "package": "ragas",
-      "version": "0.4.3",
-      "ids": ["PYSEC-2026-3046", "CVE-2026-6587", "GHSA-95ww-475f-pr4f"],
-      "reason": "Only text Faithfulness, AgentGoalAccuracyWithReference, ContextPrecision and ContextRecall plus structured ToolCallAccuracy are used. No multimodal metric or URL/file preprocessing. Regression rejects unexpected networking.",
-      "source": "https://github.com/advisories/GHSA-95ww-475f-pr4f"
-    },
     {
       "package": "diskcache",
       "version": "5.6.3",

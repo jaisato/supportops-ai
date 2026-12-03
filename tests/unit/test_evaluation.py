@@ -37,7 +37,7 @@ def test_real_ragas_scores_claims_and_reuses_the_async_loop(
         assert type(evaluator.metric).__module__ == "ragas.metrics.collections.faithfulness.metric"
         assert evaluator.metric.llm.cache is None
         assert evaluator.metadata["framework"] == "ragas"
-        assert evaluator.metadata["version"] == "0.4.3"
+        assert evaluator.metadata["version"] == "0.4.4"
         assert len(set(client.test_loop_ids)) == 1
         calls = client.aio.models.generate_content.call_args_list
         assert len(calls) == 4
