@@ -32,6 +32,10 @@ jobs:
       - run: uv run pip-audit
       - name: Audit Ragas dependencies with reviewed version-specific exceptions
         run: make audit-evals
+      # El extra evals ya lo ha instalado el paso anterior. Sin este paso, un lote de dependencias
+      # puede romper tests/unit con el CI de la PR en verde (pasó con ragas 0.4.4 en la #55).
+      - name: Unit tests
+        run: uv run --frozen --extra evals pytest tests/unit
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

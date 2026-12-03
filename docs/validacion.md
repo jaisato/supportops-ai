@@ -53,7 +53,7 @@ Validación local sobre Ubuntu WSL2 con Docker Engine. Se conservó una copia de
 | Recuperación | Respuesta HTTP perdida después de persistir recibo, entrega concurrente, trabajo agotado y reapertura con propuesta idéntica cubiertos por regresiones |
 | Ragas sobre dos casos del stack local | CSV y webhook: `ToolCallAccuracy=1`, estado esperado y efectos persistidos verificados; sin juez externo |
 | Docker de producción | Receptor privado incluido, HTTPS mediante CA local, disponibilidad tras restaurar PostgreSQL y marcador restaurado correctamente |
-| Dependencias opcionales de evaluación | Cero avisos inesperados; se mantienen los dos avisos únicos revisados de Ragas 0.4.3 y DiskCache 5.6.3 |
+| Dependencias opcionales de evaluación | Cero avisos inesperados; se mantiene el único aviso revisado, el de DiskCache 5.6.3 (el de Ragas quedó corregido en 0.4.4) |
 
 Los informes regenerables de esta ampliación son `reports/resolution-tests.log`, `reports/coverage.xml`, `reports/resolution-e2e.log`, `reports/resolution-*-evaluation.json` y `reports/production-smoke.json`. Contienen evidencia local y no se versionan. La [guía operativa](resolucion-operativa.md) explica cómo repetir los recorridos y las evaluaciones.
 
