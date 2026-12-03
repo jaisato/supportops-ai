@@ -5,7 +5,8 @@ updates:
     schedule: {interval: monthly}
     groups: {todo: {patterns: ["*"]}}
     ignore:
-      # Ragas 0.4.3 importa ChatVertexAI, eliminado en 0.4.2. Revisar al migrar Ragas.
+      # Ragas 0.4.3 importaba ChatVertexAI, eliminado en 0.4.2. Con Ragas 0.4.4 ya es
+      # opcional (revisado el 03/12/2026): retirar junto con el pin de pyproject.toml.
       - dependency-name: langchain-community
         versions: ["0.4.2"]
   - package-ecosystem: npm
