@@ -50,7 +50,7 @@ make up
 make seed
 ```
 
-El repositorio es privado: autentícate con una cuenta autorizada. Mantén el checkout en `/home/...`, no en `/mnt/c/...`, para las operaciones frecuentes de disco. La ruta Linux permite trabajar desde un IDE de Windows mediante su integración WSL.
+Mantén el checkout en `/home/...`, no en `/mnt/c/...`, para las operaciones frecuentes de disco. La ruta Linux permite trabajar desde un IDE de Windows mediante su integración WSL.
 
 La rama principal en GitHub se llama `master` y la rama local sigue `origin/master`. Para actualizar una instalación con el árbol de trabajo limpio:
 
