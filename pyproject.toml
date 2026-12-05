@@ -27,7 +27,7 @@ dependencies = [
 ml = ["sentence-transformers>=5,<7", "torch>=2.6,<3"]
 evals = [
     "instructor[google-genai]>=1.17,<2",
-    "langchain-community==0.4.1",
+    "langchain-community>=0.4.1,<1",
     "ragas==0.4.4",
 ]
 
