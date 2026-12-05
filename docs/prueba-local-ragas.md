@@ -139,7 +139,7 @@ Compara ejecuciones con el mismo corpus, proveedor, modelos y partición. Para e
 | La web sigue mostrando demo | Cambia `SUPPORTOPS_PROVIDER` y recrea los servicios; tener una clave no activa Gemini. |
 | Falta el corpus o todas las fuentes desaparecen tras cambiar embeddings | Ejecuta `make seed` y vuelve a ingerir tus documentos propios. |
 | Gemini devuelve 401/403 | Comprueba la clave y sus permisos localmente, sin publicarla. |
-| Gemini devuelve 404 por modelo | Selecciona un modelo disponible para tu cuenta y vuelve a evaluar; el nombre es configurable. |
+| Gemini devuelve 404 por modelo | Selecciona un modelo disponible para tu cuenta y vuelve a evaluar; el nombre es configurable. Si el modelo solo existe en `v1beta`, define `GOOGLE_GENAI_API_VERSION=v1beta` en `.env` y recrea los servicios ([Activar Gemini](ia-y-evaluacion.md#activar-gemini)). |
 | Gemini devuelve 429 | Revisa cuota y límites de tu cuenta; reduce el lote y espera antes de repetir. |
 | Faithfulness es `null` | Revisa el estado del caso y sus fuentes; no lo interpretes como cero ni como uno. |
 

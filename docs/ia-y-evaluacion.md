@@ -10,6 +10,8 @@ En `.env`, establece `SUPPORTOPS_PROVIDER=gemini`, configura `SUPPORTOPS_GEMINI_
 docker compose up -d --build --wait
 ```
 
+Desde `google-genai` 3 el SDK llama a la versión `v1` de la API de Gemini; antes usaba `v1beta`. Los alias `-latest`, algunos modelos `-preview`, la API Live y la caché de contexto solo existen en `v1beta`. Si el modelo configurado responde 404 o la API rechaza un campo de la petición, define `GOOGLE_GENAI_API_VERSION=v1beta` en `.env` (o en `.env.production`) y recrea los servicios: los ficheros Compose pasan esa variable a la API, a los trabajadores y al evaluador, y `make evaluate` la lee del mismo `.env`. Vacía o sin definir no cambia nada.
+
 El SDK recibe un JSON que separa ticket, hechos obtenidos del sistema y fragmentos documentales. La respuesta debe validar un esquema Pydantic con categoría, texto, acción e IDs de citas. No hay shell ni herramientas arbitrarias disponibles para el modelo. La aprobación y la ejecución se resuelven en código Python fuera de la inferencia.
 
 El proveedor tiene tiempo máximo de 45 segundos por solicitud y dos intentos de transporte. La outbox reintenta fallos de procesamiento hasta cinco veces; un fallo externo puede generar más de una llamada facturable aunque nunca duplique el efecto operativo. Revisa las cuotas de tu cuenta y comienza con evaluaciones pequeñas. Las claves se guardan fuera de Git y nunca forman parte de las imágenes.
