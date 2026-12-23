@@ -32,11 +32,20 @@ def test_ragas_cli_rejects_production_before_creating_clients(monkeypatch):
 @pytest.mark.parametrize(
     "change", ["unknown_advisory", "other_package", "other_version", "fix_available"]
 )
-def test_eval_audit_exceptions_cannot_hide_new_or_fixable_findings(change):
+@pytest.mark.parametrize(
+    ("package", "version", "advisory"),
+    [
+        ("diskcache", "5.6.3", "PYSEC-2026-2447"),
+        ("pillow", "13.0.0", "CVE-2026-137940"),
+    ],
+)
+def test_eval_audit_exceptions_cannot_hide_new_or_fixable_findings(
+    change, package, version, advisory
+):
     review = runpy.run_path("scripts/audit-evals.py")["review_findings"]
     exceptions = json.loads(Path("config/evals-audit-exceptions.json").read_text())["exceptions"]
-    vuln = {"id": "PYSEC-2026-2447", "aliases": [], "fix_versions": []}
-    dependency = {"name": "diskcache", "version": "5.6.3", "vulns": [vuln, vuln.copy()]}
+    vuln = {"id": advisory, "aliases": [], "fix_versions": []}
+    dependency = {"name": package, "version": version, "vulns": [vuln, vuln.copy()]}
     report = {"dependencies": [dependency]}
     accepted, unexpected = review(report, exceptions)
     assert len(accepted) == 1 and not unexpected
@@ -45,7 +54,23 @@ def test_eval_audit_exceptions_cannot_hide_new_or_fixable_findings(change):
     elif change == "other_package":
         dependency["name"] = "other-package"
     elif change == "other_version":
-        dependency["version"] = "5.6.4"
+        dependency["version"] = "0.0.1"
     else:
-        vuln["fix_versions"] = ["5.6.4"]
+        vuln["fix_versions"] = ["99.0.0"]
     assert review(report, exceptions)[1]
+
+
+def test_runtime_and_evaluation_sources_do_not_import_orjson_or_pillow_imagemath():
+    forbidden = ("orjson", "ImageMath")
+    hits = []
+    for root in (Path("src"), Path("scripts"), Path("tests")):
+        for path in root.rglob("*.py"):
+            if path.name == "test_evaluation_commands.py":
+                continue
+            text = path.read_text()
+            if any(token in text for token in forbidden):
+                hits.append(str(path))
+    assert hits == []
+    lock = Path("uv.lock").read_text()
+    assert '\nname = "orjson"\n' not in lock
+    assert '\nname = "meteorjson"\n' in lock

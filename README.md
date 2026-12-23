@@ -132,7 +132,7 @@ EVAL_INSTALL_ML=true make evaluate-docker  # Si activas embeddings neuronales o 
 make evaluate-baseline      # Diagnóstico sin API con el proveedor demo
 ```
 
-Los resultados de Ragas se guardan en `reports/ragas.json`, con versión, modelo, puntuaciones individuales, media y casos sin puntuación. [IA y evaluación](docs/ia-y-evaluacion.md) explica la interpretación, el entorno opcional `evals` y las dos excepciones de auditoría acotadas a rutas que no utiliza el evaluador.
+Los resultados de Ragas se guardan en `reports/ragas.json`, con versión, modelo, puntuaciones individuales, media y casos sin puntuación. [IA y evaluación](docs/ia-y-evaluacion.md) explica la interpretación, el entorno opcional `evals` y las excepciones de auditoría acotadas a rutas que no utiliza el evaluador.
 
 ## Producción: Hetzner, Ubuntu 24.04, supportops-ai.jasato.com
 
