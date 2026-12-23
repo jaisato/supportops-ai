@@ -1,5 +1,20 @@
 # Evidencia de validación
 
+## Sustitución de orjson y auditoría del extra evals — 23 de diciembre de 2026
+
+Sobre `master` en `b166938`, esta actualización retira `orjson` 3.13.0 del lock. El paquete llegaba de forma transitiva por `langgraph-checkpoint-postgres`, `langgraph-sdk` y `langsmith`; la aplicación no lo importa. No hay publicación corregida de `orjson` en PyPI. Se subió LangGraph a 1.3.6 y `langgraph-checkpoint-postgres` a 3.3.0, que dependen de `meteorjson` 3.13.0. El extra `evals` incorpora una excepción revisada para Pillow 13.0.0 / CVE-2026-137940 mientras 13.1.0 no esté publicado; la evaluación no llama a `ImageMath`. Validación local ejecutada:
+
+| Comprobación | Resultado |
+| --- | --- |
+| `make check` | Ruff, formato, mypy, contrato hexagonal y Compose correctos |
+| `make test` | 163 tests pasados; cobertura de líneas y ramas 93,88 %, mínimo 85 % |
+| `uv run pip-audit` | Entorno base sin vulnerabilidades conocidas; `orjson` ausente |
+| `make audit-evals` | Sin avisos inesperados; excepciones revisadas de DiskCache 5.6.3 y Pillow 13.0.0 |
+| `make workflows-check` | actionlint 1.7.12 correcto |
+| Web | TypeScript, Prettier y npm audit con cero vulnerabilidades |
+
+La CI de la PR #63 había fallado el 22/12/2026 en `pip-audit` por PYSEC-2026-4403 a PYSEC-2026-4406. Esos avisos dejan de aplicar cuando `orjson` no forma parte del entorno. Una auditoría histórica no acredita avisos publicados después.
+
 ## Actualización de documentación y workflows — 24 de octubre de 2026
 
 Sobre la implementación fusionada de `b549238`, esta actualización incorpora controles de release y alinea documentación y planificación operativa. Validación local ejecutada:
