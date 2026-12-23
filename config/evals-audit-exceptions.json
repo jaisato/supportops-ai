@@ -1,6 +1,6 @@
 {
   "scope": "Optional evals environment only; never the API or worker image",
-  "reviewed_on": "2026-12-03",
+  "reviewed_on": "2026-12-23",
   "exceptions": [
     {
       "package": "diskcache",
@@ -8,6 +8,13 @@
       "ids": ["PYSEC-2026-2447", "CVE-2025-69872", "GHSA-w8v5-vhqr-4h9v"],
       "reason": "Transitive dependency of Ragas. InstructorLLM receives cache=None; no cache directory is opened or shared. Regression prohibits DiskCacheBackend initialization.",
       "source": "https://github.com/advisories/GHSA-w8v5-vhqr-4h9v"
+    },
+    {
+      "package": "pillow",
+      "version": "13.0.0",
+      "ids": ["CVE-2026-137940", "GHSA-rr9w-vmjp-9cg9"],
+      "reason": "Transitive dependency of Ragas. Evaluation uses text metrics only; the repository never calls ImageMath. The advisory requires ImageMath divide or modulo with operand -1 on a mode-I image. Pillow 13.1.0 is the indicated fix and is not published.",
+      "source": "https://github.com/advisories/GHSA-rr9w-vmjp-9cg9"
     }
   ]
 }

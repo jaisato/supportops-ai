@@ -102,7 +102,7 @@ gh run list --workflow ci.yml --branch NOMBRE_DE_LA_RAMA
 
 No publiques hasta que la CI del commit fusionado en la rama principal también haya terminado. La CI manual de la rama de la PR sirve para la revisión; la de la rama principal acredita el SHA de release. Las protecciones de rama y revisores del environment deben configurarse en GitHub según el plan contratado; un fichero YAML no acredita que estén habilitadas.
 
-Los tests usan el paquete Ragas instalado y su algoritmo real; solo se simula la llamada externa a Gemini. No necesitan secretos de proveedor en CI. `make audit-evals` falla ante avisos no contemplados o corregibles; las dos excepciones revisadas se describen en [IA y evaluación](ia-y-evaluacion.md).
+Los tests usan el paquete Ragas instalado y su algoritmo real; solo se simula la llamada externa a Gemini. No necesitan secretos de proveedor en CI. `make audit-evals` falla ante avisos no contemplados o corregibles; las excepciones revisadas se describen en [IA y evaluación](ia-y-evaluacion.md).
 
 Para auditar localmente con el mismo aislamiento que CI:
 
