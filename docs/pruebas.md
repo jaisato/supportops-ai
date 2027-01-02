@@ -13,7 +13,7 @@ make e2e
 bash scripts/smoke-production.sh
 ```
 
-`make test-docker` construye el target `test` del Dockerfile. No necesita uv instalado en Ubuntu. La imagen ejecuta pytest como el UID/GID de tu usuario para que los informes sean editables. `make web-check` ejecuta Node 24 en Docker y prepara las dependencias del navegador. Playwright usa su imagen oficial con Chromium, red del host Linux y la misma versión bloqueada en npm.
+`make test-docker` construye el target `test` del Dockerfile. No necesita uv instalado en Ubuntu. La imagen ejecuta pytest como el UID/GID de tu usuario para que los informes sean editables. `make web-check` ejecuta Node 24 en Docker y prepara las dependencias del navegador. Playwright usa su imagen oficial con Chromium, red del host Linux y la misma versión bloqueada en npm: `scripts/e2e.sh` lee `@playwright/test` de `web/package.json` y lanza `mcr.microsoft.com/playwright:v<versión>-noble`. `tests/unit/test_e2e_playwright.py` comprueba esa alineación en `quality`, también en las PR.
 
 Alternativa rápida con uv:
 
